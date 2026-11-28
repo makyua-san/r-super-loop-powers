@@ -28,7 +28,9 @@ function Get-Kv([string]$Text, [string]$Key) {
     return ''
 }
 $t = Join-Path ([IO.Path]::GetTempPath()) ('scout-' + [guid]::NewGuid().ToString('N'))
-$where = Join-Path $env:SystemRoot 'System32\where.exe'
+# Stand-in codex: exits non-zero at once without reading stdin (where.exe on Windows).
+if ($env:SystemRoot) { $where = Join-Path $env:SystemRoot 'System32\where.exe' }
+else { $where = (Get-Command false -CommandType Application | Select-Object -First 1).Source }
 $stateLf = "# state — g1`n- phase: milestone-implementation`n- 強度: MVP`n- milestone: 1-one`n- 次のCheckpoint: 2-two`n- 担当: opus-main`n- 次のゲート: impl-gate`n- 待ち: -`n- skill-dir: C:\skill`n- codex-env: C:\env.json`n- codex-run: -`n- updated: 2026-10-10 10:00`n"
 
 # A goal dir with state.md, call-log.md and a where.exe-backed codex-env.json.
@@ -217,7 +219,12 @@ Check 'script-has-bom' ([IO.File]::ReadAllBytes($scout)[0] -eq 0xEF) 'scout.ps1 
 # page is not UTF-8, and the Japanese CONCLUSION lines arrived garbled. The script must emit
 # UTF-8 bytes whatever code page the console has.
 $rawOut = Join-Path $t 'list-raw.txt'
-& cmd.exe /c "chcp 932 >nul & powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""$scout"" -GoalDir ""$g1"" -List > ""$rawOut"" & chcp 65001 >nul"
+if ($env:SystemRoot) {
+    & cmd.exe /c "chcp 932 >nul & powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File ""$scout"" -GoalDir ""$g1"" -List > ""$rawOut"" & chcp 65001 >nul"
+} else {
+    # No code pages here; a non-UTF-8 locale is the nearest equivalent.
+    & sh -c 'LC_ALL=C LANG=C exec powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$1" -GoalDir "$2" -List > "$3"' sh $scout $g1 $rawOut
+}
 $rawText = [IO.File]::ReadAllText($rawOut, $utf8)
 Check 'stdout-utf8-under-cp932' ($rawText -match '\| scout-1 \| web:n \| どこで決まるか' -and $rawText -match '# scout index — g1') $rawText
 

@@ -37,17 +37,24 @@ New-Item -ItemType Directory -Path $mixActive, $mixDone -Force | Out-Null
 Start-Sleep -Milliseconds 50
 [IO.File]::WriteAllText((Join-Path $mixDone 'state.md'), "- phase: **done**`n", $utf8)
 
-function New-Judge([string]$Name, [string]$Body) {
-    $p = Join-Path $t "$Name.cmd"
-    [IO.File]::WriteAllText($p, "@echo off`r`necho called> `"%~dp0$Name.called`"`r`n$Body`r`n", [Text.Encoding]::ASCII)
+# Windows gets a .cmd stub; elsewhere an executable sh script ($ShBody).
+function New-Judge([string]$Name, [string]$Body, [string]$ShBody) {
+    if ($env:SystemRoot) {
+        $p = Join-Path $t "$Name.cmd"
+        [IO.File]::WriteAllText($p, "@echo off`r`necho called> `"%~dp0$Name.called`"`r`n$Body`r`n", [Text.Encoding]::ASCII)
+        return $p
+    }
+    $p = Join-Path $t "$Name.sh"
+    [IO.File]::WriteAllText($p, "#!/bin/sh`nd=`$(dirname `"`$0`")`necho called > `"`$d/$Name.called`"`n$ShBody`n", [Text.Encoding]::ASCII)
+    chmod +x $p
     return $p
 }
-$judgeOk = New-Judge 'ok' 'echo {"ok": true}'
-$judgeNg = New-Judge 'ng' 'echo {"ok": false, "reason": "put the conclusion first"}'
-$judgeNgDot = New-Judge 'ngdot' 'echo {"ok": false, "reason": "put the conclusion first."}'
-$judgeFail = New-Judge 'fail' 'exit /b 3'
-$judgeJunk = New-Judge 'junk' 'echo not json at all'
-$judgeArgs = New-Judge 'args' ("echo %*> `"%~dp0args.txt`"`r`n" + 'echo {"ok": true}')
+$judgeOk = New-Judge 'ok' 'echo {"ok": true}' "echo '{`"ok`": true}'"
+$judgeNg = New-Judge 'ng' 'echo {"ok": false, "reason": "put the conclusion first"}' "echo '{`"ok`": false, `"reason`": `"put the conclusion first`"}'"
+$judgeNgDot = New-Judge 'ngdot' 'echo {"ok": false, "reason": "put the conclusion first."}' "echo '{`"ok`": false, `"reason`": `"put the conclusion first.`"}'"
+$judgeFail = New-Judge 'fail' 'exit /b 3' 'exit 3'
+$judgeJunk = New-Judge 'junk' 'echo not json at all' 'echo not json at all'
+$judgeArgs = New-Judge 'args' ("echo %*> `"%~dp0args.txt`"`r`n" + 'echo {"ok": true}') ("echo `"`$*`" > `"`$d/args.txt`"`n" + "echo '{`"ok`": true}'")
 function Was-Called([string]$Name) { return (Test-Path (Join-Path $t "$Name.called")) }
 function Reset-Called { Get-ChildItem $t -Filter '*.called' | Remove-Item -Force }
 function Last-LogLine { if (Test-Path $log) { return @(Get-Content -Encoding UTF8 $log)[-1] } return '' }
@@ -151,7 +158,7 @@ $r = Invoke-Hook 'this is not json' $judgeOk
 Check 'bad-stdin-open' ($r.Code -eq 0 -and $r.Out -eq '') $r.Out
 
 # v0.11: while the Fable hearing runs (state.md "担当: hearing-fable") the judge gets a hearing note.
-$judgeCapture = New-Judge 'capture' ("findstr `"^`" > `"%~dp0stdin.txt`"`r`n" + 'echo {"ok": true}')
+$judgeCapture = New-Judge 'capture' ("findstr `"^`" > `"%~dp0stdin.txt`"`r`n" + 'echo {"ok": true}') ("cat > `"`$d/stdin.txt`"`n" + "echo '{`"ok`": true}'")
 $hearProj = Join-Path $t 'hearproj'
 $hearGoal = Join-Path $hearProj 'docs\r-super-loop-powers\g1'
 New-Item -ItemType Directory -Path $hearGoal -Force | Out-Null

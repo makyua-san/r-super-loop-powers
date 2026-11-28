@@ -5,7 +5,9 @@ $run = Join-Path $PSScriptRoot '..\skills\r-super-loop-powers\bin\codex-run.ps1'
 $script:failures = 0
 $t = Join-Path ([IO.Path]::GetTempPath()) ('codexrun-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $t | Out-Null
-$where = Join-Path $env:SystemRoot 'System32\where.exe'
+# Stand-in codex: exits non-zero at once without reading stdin (where.exe on Windows).
+if ($env:SystemRoot) { $where = Join-Path $env:SystemRoot 'System32\where.exe' }
+else { $where = (Get-Command false -CommandType Application | Select-Object -First 1).Source }
 $skillDir = (Resolve-Path (Join-Path $PSScriptRoot '..\skills\r-super-loop-powers')).Path
 . (Join-Path $skillDir 'bin\codex-common.ps1')
 

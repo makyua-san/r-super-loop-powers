@@ -70,8 +70,7 @@ function Join-Lines([string]$Text) { return (@($Text -split "`r?`n" | Where-Obje
 # loop-log.ps1 as a child process (same launch as loop-log.ps1 uses for resume-packet.ps1).
 function Invoke-LoopLog([string[]]$LogArgs) {
     $logScript = Join-Path $PSScriptRoot 'loop-log.ps1'
-    $hostExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-    if (-not (Test-Path -LiteralPath $hostExe)) { $hostExe = 'powershell' }
+    $hostExe = Get-PsHostExe
     $old = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try {
@@ -93,10 +92,14 @@ function Get-Field([string]$Text, [string]$Key) {
     return ''
 }
 
-# git hands back "/" paths; the ledger, state.md and stdout use "\".
-function ConvertTo-WinPath([string]$Path) { return $Path.Replace('/', '\') }
-# Comparison key: separators, a trailing separator and case do not matter.
-function Get-PathKey([string]$Path) { return $Path.Replace('/', '\').TrimEnd('\').ToLowerInvariant() }
+# git hands back "/" paths; the ledger, state.md and stdout use the native separator
+# ("\" on Windows, "/" elsewhere).
+function ConvertTo-WinPath([string]$Path) {
+    if (Test-IsWindowsHost) { return $Path.Replace('/', '\') }
+    return $Path
+}
+# Comparison key: separators, a trailing separator and (on Windows) case do not matter.
+function Get-PathKey([string]$Path) { return Get-PathCompareKey $Path }
 
 function Read-JsonFile([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
@@ -114,8 +117,8 @@ function Get-Ledger([string]$GoalDir) {
     if ($cdR.Code -ne 0) { Stop-Failed ('git common dir not found: ' + (Join-Lines $cdR.Out)) '' }
     $topKey = Get-PathKey $top
     $goalKey = Get-PathKey $GoalDir
-    if ($goalKey -ne $topKey -and -not $goalKey.StartsWith($topKey + '\')) { Stop-Failed "GoalDir is not inside the work tree $top" '' }
-    $goalRel = $GoalDir.Replace('/', '\').TrimEnd('\').Substring($topKey.Length).TrimStart('\').Replace('\', '/')
+    if ($goalKey -ne $topKey -and -not $goalKey.StartsWith($topKey + '/')) { Stop-Failed "GoalDir is not inside the work tree $top" '' }
+    $goalRel = $GoalDir.Replace('\', '/').TrimEnd('/').Substring($topKey.Length).TrimStart('/')
     $dir = Join-Path (ConvertTo-WinPath $cdR.Std) ('rslp-parallel\' + (Split-Path -Leaf $GoalDir))
 
     $group = Read-JsonFile (Join-Path $dir 'group.json')
@@ -225,7 +228,7 @@ function Invoke-Prepare {
     if ($WorktreeRoot) {
         $wtRoot = $WorktreeRoot
         if (-not [IO.Path]::IsPathRooted($wtRoot)) { $wtRoot = Join-Path (Get-Location).Path $wtRoot }
-        $wtRoot = [IO.Path]::GetFullPath($wtRoot).TrimEnd('\')
+        $wtRoot = [IO.Path]::GetFullPath($wtRoot).TrimEnd([IO.Path]::DirectorySeparatorChar)
     } else {
         $wtRoot = Join-Path (Split-Path -Parent $top) ((Split-Path -Leaf $top) + '.rslp')
     }

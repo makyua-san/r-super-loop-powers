@@ -267,7 +267,8 @@ if ($meta.PSObject.Properties.Name -contains 'role' -and $meta.role -eq 'grareco
     $homes = @()
     if ($meta.PSObject.Properties.Name -contains 'codexHome' -and $meta.codexHome) { $homes += [string]$meta.codexHome }
     if ($env:CODEX_HOME) { $homes += $env:CODEX_HOME }
-    if ($env:USERPROFILE) { $homes += (Join-Path $env:USERPROFILE '.codex') }
+    $userHome = Get-UserHome
+    if ($userHome) { $homes += (Join-Path $userHome '.codex') }
     if ($threadId) {
         foreach ($h in ($homes | Select-Object -Unique)) {
             $dir = Join-Path $h "generated_images\$threadId"

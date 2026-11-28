@@ -60,8 +60,7 @@ function Stop-Failed([string]$Status, [string]$Reason, [string]$Next) {
     exit 1
 }
 function Invoke-Ps([string]$Script, [string[]]$ScriptArgs) {
-    $hostExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-    if (-not (Test-Path -LiteralPath $hostExe)) { $hostExe = 'powershell' }
+    $hostExe = Get-PsHostExe
     # A child's stderr under 2>&1 would become a terminating NativeCommandError (see scout.ps1).
     $saved = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
@@ -166,9 +165,11 @@ function Get-GitLines([string]$Dir, [string[]]$GitArgs) {
 }
 # Path of $Child relative to $Parent with '/' separators; '' when it is not inside.
 function Get-RelPath([string]$Parent, [string]$Child) {
-    $p = $Parent.TrimEnd('\') + '\'
-    if (-not ($Child.TrimEnd('\') + '\').StartsWith($p, [StringComparison]::OrdinalIgnoreCase)) { return '' }
-    return $Child.Substring($p.Length).TrimEnd('\') -replace '\\', '/'
+    if (-not (Test-PathInside $Child $Parent)) { return '' }
+    $p = $Parent.Replace([char]92, [char]47).TrimEnd([char]47) + '/'
+    $c = $Child.Replace([char]92, [char]47).TrimEnd([char]47)
+    if ($c.Length -lt $p.Length) { return '' }
+    return $c.Substring($p.Length)
 }
 # Cells of the LATEST history row written by codex (later unchanged / opus rows skipped), the base
 # that both the unchanged check and the update prompt measure from. $null when there is no such
@@ -541,7 +542,7 @@ if ($createLike) {
 }
 # Contract item 1 confines codex to the working directory; add the goal documents when they
 # live outside it (same rule as scout.ps1).
-$inside = ($GoalDir.TrimEnd('\') + '\').StartsWith($WorkDir.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)
+$inside = Test-PathInside $GoalDir $WorkDir
 if (-not $inside) { $runArgs += @('-AddDir', $GoalDir) }
 $rr = Invoke-Ps $runScript $runArgs
 if ($rr.Code -ne 0 -or (Get-KvValue $rr.Out 'RUN') -ne 'STARTED') {

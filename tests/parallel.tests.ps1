@@ -206,6 +206,7 @@ Check 'pass-refused-from-base' ($r.Code -ne 0 -and (Get-Kv $r.Out 'STATUS') -eq 
 $p = New-Prepared 'hook'
 $common = (git -C $p.Base rev-parse --path-format=absolute --git-common-dir).Trim()
 W (Join-Path $common 'hooks\pre-commit') "#!/bin/sh`necho blocked-by-hook >&2`necho second-line >&2`nexit 1`n"
+if (-not $env:SystemRoot) { chmod +x (Join-Path $common 'hooks/pre-commit') }
 Add-Work $p 1 'f1.txt' "one`n"
 $r = Invoke-Par $p.C1 (@('-Pass') + $fast)
 Check 'pass-commit-hook-fails' ($r.Code -ne 0 -and (Get-Kv $r.Out 'STATUS') -eq 'FAILED' -and $r.Out -match 'blocked-by-hook' -and ((Get-Text (Join-Path $p.Led 'm1.json')) | ConvertFrom-Json).status -eq 'running') $r.Out

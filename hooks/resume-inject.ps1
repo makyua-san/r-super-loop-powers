@@ -92,8 +92,7 @@ $goalDir = $pick.File.DirectoryName
 $packetScript = Join-Path $PSScriptRoot '..\skills\r-super-loop-powers\bin\resume-packet.ps1'
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('rslp-resume-' + [guid]::NewGuid().ToString('N') + '.md')
 try {
-    $hostExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-    if (-not (Test-Path -LiteralPath $hostExe)) { $hostExe = 'powershell' }
+    $hostExe = Get-PsHostExe
     $out = & $hostExe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $packetScript -GoalDir $goalDir -OutFile $tmp -MaxChars $MaxChars 2>&1 | Out-String
     $code = $LASTEXITCODE
     $packet = ''

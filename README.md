@@ -31,6 +31,7 @@ MVPモード(v0.3)では、人間にHOW(UI・機能構成・実装方式)の確�
 - Claude Code + Superpowersプラグイン(改造不要)
 - Codex CLI **0.153.0 以上**(`codex login` 済み)。モデル・サンドボックス・effort はスキル側が明示的に渡すため `~/.codex/config.toml` には依存しない
 - Windows PowerShell 5.1(委譲ヘルパーの実行環境)
+- Linux / macOS: PowerShell 7(`pwsh`)を入れ、`powershell` の名前でも呼べるようにする(フックと手順書が `powershell` を呼ぶため。例: `sudo ln -s "$(command -v pwsh)" /usr/local/bin/powershell`)。子スクリプトは実行中の `pwsh` で起動し、codex の実行役は `setsid` があれば別セッションで起動する。パスの比較は Windows だけ大文字小文字を区別しない。テストは `pwsh -NoProfile -File tests/<名>.tests.ps1` で全 13 本が通る
 - 対象プロジェクトによっては Codex の `trust_level` 設定(`~/.codex/config.toml` の `[projects]`)が必要になる場合がある
 - ゴール開始時にプリフライト(`bin/codex-preflight.ps1`)が走り、codex実体・バージョン・認証・モデル疎通を確認する。codex は読み取り専用でしか使わないので、書き込み権限やサンドボックス解除は要らない。ここで止まった場合は表示された `REASON:` に従う
 - Claude Code で Sonnet 5.5(`claude-sonnet-5-5`)が使えること(実装役のプラグイン同梱エージェントが指定する)

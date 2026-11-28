@@ -397,13 +397,7 @@ $job = [ordered]@{
 }
 Write-TextFile $jobFile ($job | ConvertTo-Json -Depth 4)
 
-$hostExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-if (-not (Test-Path -LiteralPath $hostExe)) {
-    $gcHost = Get-Command powershell -ErrorAction SilentlyContinue
-    if (-not $gcHost) { $gcHost = Get-Command pwsh -ErrorAction SilentlyContinue }
-    if (-not $gcHost) { throw 'no PowerShell host found to run the worker' }
-    $hostExe = $gcHost.Source
-}
+$hostExe = Get-PsHostExe
 $workerArgLine = ConvertTo-ArgLine @(
     '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass',
     '-File', $PSCommandPath, '-Worker', '-JobFile', $jobFile,
@@ -417,15 +411,31 @@ $workerArgLine = ConvertTo-ArgLine @(
 $workerPid = 0
 $spawn = 'wmi'
 try {
+    if (-not (Test-IsWindowsHost)) { throw 'no WMI' }
     $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
         CommandLine      = ('"{0}" {1}' -f $hostExe, $workerArgLine)
         CurrentDirectory = $RunDir
     } -ErrorAction Stop
     if ($r.ReturnValue -eq 0 -and $r.ProcessId -gt 0) { $workerPid = [int]$r.ProcessId }
 } catch { }
+if ($workerPid -le 0 -and -not (Test-IsWindowsHost)) {
+    # No WMI here. setsid puts the worker in its own session so a kill of this
+    # shell's process group at a turn boundary does not take it along.
+    $setsid = Get-Command setsid -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($setsid) {
+        $spawn = 'setsid'
+        $w = Start-Process -FilePath $setsid.Source -ArgumentList ((ConvertTo-Arg $hostExe) + ' ' + $workerArgLine) `
+            -WorkingDirectory $RunDir -RedirectStandardInput '/dev/null' -PassThru
+        $workerPid = $w.Id
+    }
+}
 if ($workerPid -le 0) {
     $spawn = 'start-process'
-    $w = Start-Process -FilePath $hostExe -ArgumentList $workerArgLine -WindowStyle Hidden -PassThru
+    if (Test-IsWindowsHost) {
+        $w = Start-Process -FilePath $hostExe -ArgumentList $workerArgLine -WindowStyle Hidden -PassThru
+    } else {
+        $w = Start-Process -FilePath $hostExe -ArgumentList $workerArgLine -WorkingDirectory $RunDir -PassThru
+    }
     $workerPid = $w.Id
 }
 Write-TextFile $pidFile ([string]$workerPid)

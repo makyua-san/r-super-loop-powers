@@ -35,7 +35,9 @@ function Get-Meta([string]$Goal, [string]$Label) {
     return (Get-Text $f | ConvertFrom-Json)
 }
 $t = Join-Path ([IO.Path]::GetTempPath()) ('designdoc-' + [guid]::NewGuid().ToString('N'))
-$where = Join-Path $env:SystemRoot 'System32\where.exe'
+# Stand-in codex: exits non-zero at once without reading stdin (where.exe on Windows).
+if ($env:SystemRoot) { $where = Join-Path $env:SystemRoot 'System32\where.exe' }
+else { $where = (Get-Command false -CommandType Application | Select-Object -First 1).Source }
 $stateLf = "# state — g`n- phase: milestone-implementation`n- 強度: MVP`n- milestone: 1-one`n- 次のCheckpoint: 2-two`n- 担当: opus-main`n- 次のゲート: impl-gate`n- 待ち: -`n- skill-dir: C:\skill`n- codex-env: C:\env.json`n- codex-run: -`n- updated: 2026-10-10 10:00`n"
 
 # A git repository with one empty commit (the WorkDir).

@@ -62,16 +62,18 @@ try {
     $gc = Get-Command codex -ErrorAction SilentlyContinue
     if ($gc) { Add-Candidate $gc.Source }
 } catch { }
-try { foreach ($line in (& where.exe codex 2>$null)) { Add-Candidate $line } } catch { }
+if (Test-IsWindowsHost) {
+    try { foreach ($line in (& where.exe codex 2>$null)) { Add-Candidate $line } } catch { }
+}
 # Native installer layout.
-try {
+if ($env:LOCALAPPDATA) { try {
     $nativeRoot = Join-Path $env:LOCALAPPDATA 'OpenAI\Codex\bin'
     if (Test-Path -LiteralPath $nativeRoot) {
         foreach ($exe in (Get-ChildItem -Path $nativeRoot -Recurse -Filter 'codex.exe' -ErrorAction SilentlyContinue)) {
             Add-Candidate $exe.FullName
         }
     }
-} catch { }
+} catch { } }
 
 function Resolve-Invocation([string]$Path) {
     $ext = [System.IO.Path]::GetExtension($Path).ToLowerInvariant()
@@ -79,13 +81,27 @@ function Resolve-Invocation([string]$Path) {
 
     # .js, or a shim (.cmd/.bat/.ps1/extensionless) sitting next to the package.
     $js = $null
+    # npm on Linux/macOS links bin/codex straight to the package's codex.js.
+    if (-not (Test-IsWindowsHost)) {
+        try {
+            $target = (Get-Item -LiteralPath $Path -ErrorAction Stop).ResolvedTarget
+            if ($target -and $target -ne $Path -and (Test-Path -LiteralPath $target)) {
+                $Path = $target
+                $ext = [System.IO.Path]::GetExtension($Path).ToLowerInvariant()
+            }
+        } catch { }
+    }
     if ($ext -eq '.js') {
         $js = $Path
     } else {
         $dir = Split-Path -Parent $Path
         for ($i = 0; $i -lt 4 -and $dir; $i++) {
-            $probe = Join-Path $dir 'node_modules\@openai\codex\bin\codex.js'
-            if (Test-Path -LiteralPath $probe) { $js = (Resolve-Path -LiteralPath $probe).Path; break }
+            # Windows npm puts the package beside the shim; Unix npm puts it under lib/.
+            foreach ($rel in @('node_modules\@openai\codex\bin\codex.js', 'lib\node_modules\@openai\codex\bin\codex.js')) {
+                $probe = Join-Path $dir $rel
+                if (Test-Path -LiteralPath $probe) { $js = (Resolve-Path -LiteralPath $probe).Path; break }
+            }
+            if ($js) { break }
             $dir = Split-Path -Parent $dir
         }
     }
@@ -95,8 +111,11 @@ function Resolve-Invocation([string]$Path) {
     $node = $null
     $dir = Split-Path -Parent $js
     for ($i = 0; $i -lt 6 -and $dir; $i++) {
-        $probe = Join-Path $dir 'node.exe'
-        if (Test-Path -LiteralPath $probe) { $node = (Resolve-Path -LiteralPath $probe).Path; break }
+        foreach ($name in @('node.exe', 'bin\node')) {
+            $probe = Join-Path $dir $name
+            if (Test-Path -LiteralPath $probe -PathType Leaf) { $node = (Resolve-Path -LiteralPath $probe).Path; break }
+        }
+        if ($node) { break }
         $dir = Split-Path -Parent $dir
     }
     if (-not $node) {
@@ -155,7 +174,7 @@ if ($script:Reasons.Count -gt 0) { Exit-Preflight }
 # --- 4. auth ------------------------------------------------------------------
 # Multi-signal on purpose: a file-only check false-negatives for env-auth users.
 $codexHome = $env:CODEX_HOME
-if (-not $codexHome) { $codexHome = Join-Path $env:USERPROFILE '.codex' }
+if (-not $codexHome) { $codexHome = Join-Path (Get-UserHome) '.codex' }
 $authFile = Join-Path $codexHome 'auth.json'
 $auth = 'MISSING'
 if ($env:CODEX_API_KEY) { $auth = 'env:CODEX_API_KEY' }

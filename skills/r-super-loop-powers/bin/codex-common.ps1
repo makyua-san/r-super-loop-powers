@@ -6,7 +6,39 @@
 
 Set-StrictMode -Version 1.0
 
+# PowerShell 7 prints an uncaught error in ConciseView with ANSI colours and a cut-off
+# source line; callers read a child's stderr as text (scout.ps1, design-doc.ps1), so use
+# the plain 5.1 layout there too: the message first, uncoloured.
+if ($PSVersionTable.PSEdition -eq 'Core') {
+    $global:ErrorView = 'NormalView'
+    if (Get-Variable -Name PSStyle -ErrorAction SilentlyContinue) { $PSStyle.OutputRendering = 'PlainText' }
+}
+
 function Write-Kv([string]$Key, $Value) { Write-Output ("{0}: {1}" -f $Key, $Value) }
+
+# True on Windows (5.1 Desktop, or 7.x on Windows). $IsWindows does not exist in 5.1,
+# and StrictMode 1.0 rejects reading an unset variable, so test the edition first.
+function Test-IsWindowsHost {
+    if ($PSVersionTable.PSEdition -ne 'Core') { return $true }
+    return [bool]$IsWindows
+}
+
+# The PowerShell executable used to run child scripts. Windows keeps Windows PowerShell
+# 5.1 (the supported host); elsewhere it is the pwsh running this script.
+function Get-PsHostExe {
+    if (Test-IsWindowsHost) {
+        if ($env:SystemRoot) {
+            $exe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+            if (Test-Path -LiteralPath $exe) { return $exe }
+        }
+        return 'powershell'
+    }
+    $self = [Environment]::ProcessPath
+    if ($self -and ([System.IO.Path]::GetFileNameWithoutExtension($self) -eq 'pwsh')) { return $self }
+    $gc = Get-Command pwsh -ErrorAction SilentlyContinue
+    if ($gc) { return $gc.Source }
+    return 'pwsh'
+}
 
 # Start-Process in Windows PowerShell 5.1 joins -ArgumentList with spaces and does
 # NOT quote the elements, so any path containing a space is split. Quote here.
@@ -76,10 +108,36 @@ function Test-PidAlive([int]$ProcessId) {
     try { $null = Get-Process -Id $ProcessId -ErrorAction Stop; return $true } catch { return $false }
 }
 
-# codex spawns grandchildren; /T kills the tree.
+# codex spawns grandchildren; /T kills the tree. Elsewhere .NET kills the tree itself.
 function Stop-ProcessTree([int]$ProcessId) {
     if ($ProcessId -le 0) { return }
-    try { & taskkill.exe /PID $ProcessId /T /F 2>&1 | Out-Null } catch { }
+    if (Test-IsWindowsHost) {
+        try { & taskkill.exe /PID $ProcessId /T /F 2>&1 | Out-Null } catch { }
+        return
+    }
+    try { [System.Diagnostics.Process]::GetProcessById($ProcessId).Kill($true) } catch { }
+}
+
+# Path comparison key: '/' separators, no trailing one, and case folded on Windows only
+# (Linux file systems are case-sensitive).
+function Get-PathCompareKey([string]$Path) {
+    $k = ([string]$Path).Replace([char]92, [char]47).TrimEnd([char]47)
+    if (Test-IsWindowsHost) { $k = $k.ToLowerInvariant() }
+    return $k
+}
+
+# True when $Child is $Parent or lies under it.
+function Test-PathInside([string]$Child, [string]$Parent) {
+    $c = Get-PathCompareKey $Child
+    $p = Get-PathCompareKey $Parent
+    return ($c -eq $p) -or $c.StartsWith($p + '/')
+}
+
+# The user's home: USERPROFILE on Windows, HOME elsewhere.
+function Get-UserHome {
+    if ($env:USERPROFILE) { return $env:USERPROFILE }
+    if ($env:HOME) { return $env:HOME }
+    return [Environment]::GetFolderPath('UserProfile')
 }
 
 # Build the argv prefix that actually launches codex, from a codex-env.json object.

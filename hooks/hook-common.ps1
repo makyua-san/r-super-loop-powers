@@ -8,6 +8,30 @@
 
 $Utf8 = New-Object System.Text.UTF8Encoding($false)
 
+# True on Windows (5.1 Desktop, or 7.x on Windows). $IsWindows does not exist in 5.1,
+# and StrictMode 1.0 rejects reading an unset variable, so test the edition first.
+function Test-IsWindowsHost {
+    if ($PSVersionTable.PSEdition -ne 'Core') { return $true }
+    return [bool]$IsWindows
+}
+
+# The PowerShell executable used to run child scripts. Windows keeps Windows PowerShell
+# 5.1 (the supported host); elsewhere it is the pwsh running this script.
+function Get-PsHostExe {
+    if (Test-IsWindowsHost) {
+        if ($env:SystemRoot) {
+            $exe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+            if (Test-Path -LiteralPath $exe) { return $exe }
+        }
+        return 'powershell'
+    }
+    $self = [Environment]::ProcessPath
+    if ($self -and ([System.IO.Path]::GetFileNameWithoutExtension($self) -eq 'pwsh')) { return $self }
+    $gc = Get-Command pwsh -ErrorAction SilentlyContinue
+    if ($gc) { return $gc.Source }
+    return 'pwsh'
+}
+
 function Read-StdinUtf8 {
     $reader = New-Object System.IO.StreamReader([Console]::OpenStandardInput(), $Utf8)
     return $reader.ReadToEnd()
