@@ -184,6 +184,130 @@ Check 'unknown-who-fails' ($r.Code -ne 0 -and $r.Out -match 'unknown -Who') $r.O
 $r = Invoke-Log (Join-Path $t 'nope') @('-Mark')
 Check 'missing-goaldir-fails' ($r.Code -ne 0) $r.Out
 
+# --- eval-first M1: the evaluation gate and the events ------------------------------------------------------
+function Get-Tree([string]$Dir) {
+    $items = @()
+    if (Test-Path -LiteralPath $Dir) {
+        foreach ($f in @(Get-ChildItem -LiteralPath $Dir -Recurse -File -Force | Sort-Object FullName)) {
+            $items += ($f.FullName.Substring($Dir.Length) + ' ' + (Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash)
+        }
+    }
+    return ($items -join "`n")
+}
+$fenceE = '`' * 3
+$tplEval = [IO.File]::ReadAllText((Join-Path $root 'skills\r-super-loop-powers\templates\eval-plan.md'), $utf8)
+$sampleEval = [regex]::Match($tplEval, '(?ms)^```json[ \t]*\r?\n(.*?)^```[ \t]*\r?$').Groups[1].Value
+$planText = "# plan`n`n$fenceE" + "json`n$sampleEval`n$fenceE`n"
+$stateContract = ($stateLf -replace '- phase: milestone-implementation', '- phase: goal-definition') -replace '- updated:', "- eval-contract: 1`n- updated:"
+function Get-Events([string]$Dir) {
+    $d = Join-Path $Dir 'events'
+    if (-not (Test-Path -LiteralPath $d)) { return @() }
+    return @(Get-ChildItem -LiteralPath $d -File -Filter '*.json' | ForEach-Object { (Get-Text $_.FullName) | ConvertFrom-Json } | Sort-Object { [string]$_.at })
+}
+
+$gc = Join-Path $proj 'docs\r-super-loop-powers\gc'
+W (Join-Path $gc 'state.md') $stateContract
+W (Join-Path $gc 'call-log.md') "# call-log — gc`n`n"
+$before = Get-Tree $gc
+$r = Invoke-Log $gc @('-SetPhase', 'milestone-implementation', '-Who', 'fable', '-Purpose', 'p', '-SetWait', 'x', '-Mark')
+Check 'gate-eval-missing' ($r.Code -ne 0 -and $r.Out -match '(?m)^STATUS: REFUSED\r?$' -and $r.Out -match '(?m)^NEXT: .*eval-plan\.ps1 .*-Stage plan' -and (Get-Tree $gc) -eq $before) $r.Out
+Check 'event-not-written-on-refused' (-not (Test-Path -LiteralPath (Join-Path $gc 'events')) -and -not (Test-Path -LiteralPath (Join-Path $gc 'resume-pending')) -and -not (Test-Path -LiteralPath (Join-Path $gc 'resume-packet.md'))) (Get-Tree $gc)
+$r = Invoke-Log $gc @('-Set', 'phase=milestone-implementation')
+Check 'gate-via-set' ($r.Code -ne 0 -and $r.Out -match '(?m)^STATUS: REFUSED\r?$' -and (Get-Tree $gc) -eq $before) $r.Out
+$r = Invoke-Log $gc @('-SetPhase', 'parallel')
+Check 'gate-parallel-refused' ($r.Code -ne 0 -and $r.Out -match '(?m)^STATUS: REFUSED\r?$' -and (Get-Tree $gc) -eq $before) $r.Out
+$r = Invoke-Log $gc @('-SetPhase', 'learning', '-Set', 'phase=milestone-implementation')
+Check 'gate-setphase-then-set-refused' ($r.Code -ne 0 -and $r.Out -match '(?m)^STATUS: REFUSED\r?$' -and (Get-Tree $gc) -eq $before) $r.Out
+$r = Invoke-Log $gc @('-SetPhase', 'milestone-implementation', '-Set', 'phase=goal-definition')
+Check 'gate-final-phase-is-what-counts' ($r.Code -eq 0) $r.Out
+W (Join-Path $gc 'state.md') $stateContract
+$r = Invoke-Log $gc @('-SetPhase', 'milestone-implementation', '-Clear', 'phase')
+Check 'gate-clear-phase-not-gated' ($r.Code -eq 0 -and (Get-Text (Join-Path $gc 'state.md')) -match '(?m)^- phase: -\r?$') $r.Out
+W (Join-Path $gc 'state.md') $stateContract
+$r = Invoke-Log $gc @('-SetPhase', 'human-acceptance')
+Check 'gate-other-phase-not-gated' ($r.Code -eq 0) $r.Out
+W (Join-Path $gc 'state.md') $stateContract
+Remove-Item -LiteralPath (Join-Path $gc 'events') -Recurse -Force -ErrorAction SilentlyContinue
+$brokenPlan = $planText.Replace('"criteria": [', '"criteriaX": [')
+W (Join-Path $gc 'eval-plan.md') $brokenPlan
+$before = Get-Tree $gc
+$r = Invoke-Log $gc @('-SetPhase', 'milestone-implementation')
+Check 'gate-eval-incomplete' ($r.Code -ne 0 -and $r.Out -match '(?m)^STATUS: REFUSED\r?$' -and $r.Out -match 'criteria' -and (Get-Tree $gc) -eq $before) $r.Out
+
+W (Join-Path $gc 'eval-plan.md') $planText
+$r = Invoke-Log $gc @('-SetPhase', 'milestone-implementation', '-Who', 'fable', '-Purpose', 'gate ok')
+Check 'gate-eval-ok' ($r.Code -eq 0 -and $r.Out -match '(?m)^STATUS: OK' -and (Get-Text (Join-Path $gc 'state.md')) -match '(?m)^- phase: milestone-implementation\r?$') $r.Out
+W (Join-Path $gc 'state.md') $stateContract
+$r = Invoke-Log $gc @('-Set', 'phase=parallel')
+Check 'gate-eval-ok-parallel-via-set' ($r.Code -eq 0 -and (Get-Text (Join-Path $gc 'state.md')) -match '(?m)^- phase: parallel\r?$') $r.Out
+$evc = @(Get-Events $gc)
+Check 'event-written-with-contract' ($evc.Count -ge 1 -and $evc[0].kind -eq 'state') ($evc | ConvertTo-Json -Depth 6)
+
+# a goal without the contract is unchanged: no plan needed
+$gn = Join-Path $proj 'docs\r-super-loop-powers\gn'
+W (Join-Path $gn 'state.md') ($stateContract -replace "- eval-contract: 1`n", '')
+$r = Invoke-Log $gn @('-SetPhase', 'milestone-implementation')
+Check 'gate-no-contract' ($r.Code -eq 0 -and (Get-Text (Join-Path $gn 'state.md')) -match '(?m)^- phase: milestone-implementation\r?$') $r.Out
+$r = Invoke-Log $gn @('-Set', 'eval-contract=1')
+Check 'set-does-not-add-contract-field' ($r.Code -ne 0 -and $r.Out -match "no field 'eval-contract'" -and (Get-Text (Join-Path $gn 'state.md')) -notmatch 'eval-contract') $r.Out
+$r = Invoke-Log $gn @('-Clear', 'eval-contract')
+Check 'no-contract-clear-still-fails-as-before' ($r.Code -ne 0 -and $r.Out -match "no field 'eval-contract'") $r.Out
+
+# the contract cannot be switched off by -Clear / -Set (not even together with a phase change)
+W (Join-Path $gc 'state.md') $stateContract
+$before = Get-Tree $gc
+$r = Invoke-Log $gc @('-Clear', 'eval-contract', '-Who', 'fable', '-Purpose', 'p', '-Mark')
+Check 'contract-removal-refused' ($r.Code -ne 0 -and $r.Out -match '(?m)^STATUS: REFUSED\r?$' -and (Get-Tree $gc) -eq $before) $r.Out
+$r = Invoke-Log $gc @('-Set', 'eval-contract=0')
+Check 'contract-set-zero-refused' ($r.Code -ne 0 -and $r.Out -match '(?m)^STATUS: REFUSED\r?$' -and (Get-Tree $gc) -eq $before) $r.Out
+$r = Invoke-Log $gc @('-Set', 'eval-contract=')
+Check 'contract-set-empty-refused' ($r.Code -ne 0 -and $r.Out -match '(?m)^STATUS: REFUSED\r?$' -and (Get-Tree $gc) -eq $before) $r.Out
+$r = Invoke-Log $gc @('-SetPhase', 'milestone-implementation', '-Clear', 'eval-contract')
+Check 'contract-removal-with-phase-refused' ($r.Code -ne 0 -and $r.Out -match '(?m)^STATUS: REFUSED\r?$' -and (Get-Tree $gc) -eq $before) $r.Out
+$r = Invoke-Log $gc @('-Set', 'eval-contract=1', '-SetWait', 'x')
+Check 'contract-rewrite-as-one-ok' ($r.Code -eq 0) $r.Out
+W (Join-Path $gc 'state.md') $stateContract
+Remove-Item -LiteralPath (Join-Path $gc 'events') -Recurse -Force -ErrorAction SilentlyContinue
+
+# events: written for every state change and call (contract or not), with old and new values
+$ge = Join-Path $proj 'docs\r-super-loop-powers\ge'
+W (Join-Path $ge 'state.md') $stateLf
+$r = Invoke-Log $ge @('-SetPhase', 'learning', '-SetMilestone', '2-two')
+$ev = @(Get-Events $ge)
+Check 'event-written-on-set' ($r.Code -eq 0 -and $ev.Count -eq 1 -and $ev[0].kind -eq 'state' -and $ev[0].changes.phase[0] -eq 'milestone-implementation' -and $ev[0].changes.phase[1] -eq 'learning' -and $ev[0].changes.milestone[0] -eq '1-one' -and $ev[0].changes.milestone[1] -eq '2-two' -and $ev[0].phase -eq 'learning' -and $ev[0].milestone -eq '2-two' -and $ev[0].at -match '^\d{4}-\d{2}-\d{2}T') ($ev | ConvertTo-Json -Depth 6)
+$evFile = @(Get-ChildItem -LiteralPath (Join-Path $ge 'events') -File)[0]
+Check 'event-file-name' ($evFile.Name -match '^\d{14}-\d{8}\.json$' -and $ev[0].id -eq $evFile.BaseName) $evFile.Name
+$b0 = [IO.File]::ReadAllBytes($evFile.FullName)
+Check 'event-file-no-bom' (-not ($b0[0] -eq 0xEF -and $b0[1] -eq 0xBB)) 'events are UTF-8 without BOM'
+$r = Invoke-Log $ge @('-Who', 'fable', '-Purpose', 'call event')
+$ev = @(Get-Events $ge)
+Check 'event-written-on-call' ($ev.Count -eq 2 -and $ev[1].kind -eq 'call' -and $ev[1].who -eq 'fable' -and $ev[1].purpose -eq 'call event') ($ev | ConvertTo-Json -Depth 6)
+$r = Invoke-Log $ge @('-SetOwner', 'human', '-Who', 'haiku', '-Purpose', 'both')
+$ev = @(Get-Events $ge)
+Check 'event-state-and-call-both' ($ev.Count -eq 4 -and (@($ev | Where-Object { $_.kind -eq 'state' }).Count -eq 2) -and (@($ev | Where-Object { $_.kind -eq 'call' }).Count -eq 2) -and (@($ev | ForEach-Object { $_.id } | Select-Object -Unique).Count -eq 4)) ($ev | ConvertTo-Json -Depth 6)
+
+# waits: opening and closing are visible in changes, and the kind is recorded
+$gw = Join-Path $proj 'docs\r-super-loop-powers\gw'
+W (Join-Path $gw 'state.md') $stateLf
+$null = Invoke-Log $gw @('-SetWait', '人間: 承認待ち')
+$null = Invoke-Log $gw @('-Clear', '待ち')
+$null = Invoke-Log $gw @('-SetWait', '並行中: 1-a / 2-b(合流まで)')
+$null = Invoke-Log $gw @('-SetWait', '受け入れテストの結果=OK/NG')
+$ev = @(Get-Events $gw)
+Check 'event-wait-open-close' ($ev.Count -eq 4 -and $ev[0].changes.'待ち'[0] -eq '-' -and $ev[0].changes.'待ち'[1] -eq '人間: 承認待ち' -and $ev[0].waitKind -eq 'human' -and $ev[1].changes.'待ち'[0] -eq '人間: 承認待ち' -and $ev[1].changes.'待ち'[1] -eq '-' -and $ev[1].waitKind -eq 'none') ($ev | ConvertTo-Json -Depth 6)
+Check 'event-wait-kinds' ($ev[2].waitKind -eq 'parallel' -and $ev[3].waitKind -eq 'unknown') ($ev | ConvertTo-Json -Depth 6)
+
+# events change nothing else: state.md and call-log.md come out exactly as before, and stdout has no new keys
+$gl = Join-Path $proj 'docs\r-super-loop-powers\gl'
+W (Join-Path $gl 'state.md') $stateLf
+W (Join-Path $gl 'call-log.md') "# call-log — gl`n`n2026-10-10 09:00 | fable | goal-definition | 既存の行`n"
+$r = Invoke-Log $gl @('-SetPhase', 'learning', '-Who', 'fable', '-Purpose', 'legacy')
+$stl = Get-Text (Join-Path $gl 'state.md'); $lgl = Get-Text (Join-Path $gl 'call-log.md')
+$expectState = ($stateLf -replace '- phase: milestone-implementation', '- phase: learning') -replace '- updated: 2026-10-10 10:00', ('- updated: ' + (Get-Date -Format 'yyyy-MM-dd HH:mm'))
+$keys = @($r.Out -split "`r?`n" | Where-Object { $_ } | ForEach-Object { ($_ -split ':')[0] })
+Check 'event-keeps-legacy-output' (($stl -eq $expectState -or ($stl -replace '- updated: \d{4}-\d{2}-\d{2} \d{2}:\d{2}', '- updated: X') -eq ($expectState -replace '- updated: \d{4}-\d{2}-\d{2} \d{2}:\d{2}', '- updated: X')) -and $lgl -match '(?m)^# call-log — gl\r?\n\r?\n2026-10-10 09:00 \| fable \| goal-definition \| 既存の行\r?\n\d{4}-\d{2}-\d{2} \d{2}:\d{2} \| fable \| milestone-implementation \| legacy\r?\n$' -and (@($keys | Where-Object { @('SET', 'UPDATED', 'LOGGED', 'STATUS') -notcontains $_ }).Count -eq 0)) ($stl + $lgl + $r.Out)
+Check 'event-files-not-in-legacy-files' ((@(Get-ChildItem -LiteralPath $gl -File | ForEach-Object { $_.Name }) -join ',') -eq 'call-log.md,state.md') ((Get-ChildItem -LiteralPath $gl | ForEach-Object { $_.Name }) -join ',')
+
 $b = [IO.File]::ReadAllBytes($script)
 Check 'script-has-bom' ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) 'save loop-log.ps1 as UTF-8 with BOM'
 

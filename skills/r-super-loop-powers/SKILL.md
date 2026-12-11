@@ -1,19 +1,19 @@
 ---
 name: r-super-loop-powers
-description: Use when starting or resuming a goal-engineering loop (ゴールループ / goal loop / ゴールエンジニアリング開発). Superpowersの上位で、要件適合性と未知低減を目的に、フェーズ管理・成果物契約・Fable承認ゲート・ヒューマン・イン・ザ・ループ配置・モデル責任分担(Opus 5.5実行 / Fable判定 / Codex gpt-6.1-sol技術PM・技術レビュー・スカウト(読み取り専用) / Sonnet 5.5実装)をオーケストレーションする。MVPモードではFableヒアリングでゴールと文脈を掘り、HOWは代理ブレスト(Fable=ユーザー目線 / Codex技術PM=実装責任者目線)でAgentへ委任し、Checkpoint単位でHuman Acceptanceを行う。
+description: Use when starting or resuming a goal-engineering loop (ゴールループ / goal loop / ゴールエンジニアリング開発). Superpowersの上位で、要件適合性と未知低減のため、フェーズ管理・成果物契約・Fable承認ゲート・人間確認の配置・モデル責任分担(Opus実行 / Fable判定 / Codex技術PM・レビュー・スカウト / Sonnet実装)を制御する。
 ---
 
 # r-super-loop-powers — ゴールループ・オーケストレーター
 
 あなた(このスキルを実行するモデル)は **Opus 5.5メインセッション** として、ゴールループの進行管理と成果物作成を担当する。
 このスキルは **責任・ゲート層** である: いまどのフェーズか、次に必要な成果物は何か、誰が実行し誰が判定するか、人間へ返すタイミングだけを制御する。
-作業の進め方(HOW)はSuperpowersのスキルに完全に委ね、その内部手順には一切干渉しない。MVPモードでは、Superpowersのスキルが人間に求める質問・承認への応答を**代理Fable**(ユーザー目線)と**技術PM**(Codex。実装責任者目線でHOWに係る問いに回答)が分担する。文脈は使い捨てにする: 正本はファイルで、境界ごとに `/clear` して再開パケットから続ける(「境界リセット」)。
+作業の進め方(HOW)はSuperpowersのスキルに完全に委ね、その内部手順には一切干渉しない。MVPモードでは、Superpowersのスキルが人間に求める質問・承認への応答を**代理Fable**(ユーザー目線)と**技術PM**(Codex。実装責任者目線でHOWに係る問いに回答)が分担する。文脈は使い捨て(正本はファイル。「境界リセット」)。
 
 Goal Loopの目的は **A. 要件適合性** と **B. 未知の低減** の2つ(policy.md「上位原則」「MVPモードの原則」)。ループ・テスト・レビュー・承認は、AまたはBに寄与する場合にのみ実施する。ループ終了条件は回数ではなく「適合性への十分な確信 + 残存する重要な未知が許容可能」。
 
 ## 起動時チェック(毎回必ず実行)
 
-1. **ポリシー読込**: このスキルと同じディレクトリの `policy.md` を読む。以後の全判断はこのポリシーに従う。`references/roles.md`(ロール憲章)は起動時には読まず、Fable への依頼文を組む直前に「全体図 (overview)」と該当ロールの節だけを読む(「Fableサブエージェント共通契約」)。自分(Opus)の憲章の要点: ゲートの合否(ゲートFable)・受け入れ(人間)・委譲の成否(impl-check / codex-status)・実装方式(技術PM)は自分では決めない。実装は実装役に委譲する。人間向けの応答はフックが検査する。
+1. **ポリシー読込**: このスキルと同じディレクトリの `policy.md` を読む。以後の全判断はこのポリシーに従う。`references/roles.md`(ロール憲章)は起動時には読まず、Fable への依頼文を組む直前に「全体図 (overview)」と該当ロールの節だけを読む(「Fableサブエージェント共通契約」)。自分(Opus)の憲章の要点: ゲートの合否(ゲートFable)・受け入れ(人間)・委譲の成否(impl-check / codex-status)・実装方式(技術PM)は自分では決めない。実装は実装役に委譲する。
 2. **モデル確認**: state.md の `担当:` が `hearing-fable` の間は **Fable**(`/model fable`)、それ以外は **Opus 5.5**(`/model opus`)を正とする。違えば切替を提案し、切替まで(ヒアリングは利用者が Fable が使えないと明示するまで)作業を始めない(PL-002)。
 3. **状態復元**:
    - **再開パケットが注入されている場合**(会話の先頭に `# 再開パケット — <goal-slug>` がある): それが state.md の正本である。Glob で探し直さない。パスとプレビューの形で来たら(上限超過)、先に `resume-packet.md` を全部読む。最初の応答で「フェーズ / 強度 / マイルストーン / 次のゲート / 待ち」をパケットの state.md の文面どおりに**復唱**してから手順に入る。パケットの「未完了の委譲」に codex のラベルがあれば `codex-status.ps1` で判定し、実装役のラベルがあれば `git status` を見てから次を決める。「待ち」が人間の回答待ちなら、ユーザーの今回のメッセージをその回答として扱う。
@@ -29,7 +29,7 @@ Goal Loopの目的は **A. 要件適合性** と **B. 未知の低減** の2つ(
    codex実体・バージョン・認証・モデル疎通を1回で確認する。codex は**技術PM・技術レビュー(高信頼)・グラレコ・スカウト・設計書役の5ロールだけ**、**すべて `gpt-6.1-sol` の読み取り専用**で使う。`PREFLIGHT: OK` なら `codex-env.json` のパスを state.md の `codex-env:` に記録する。`FAILED` なら `REASON:` をそのままユーザーへ提示して**停止する**(黙って別モデルへ落とさない。代替はユーザーが指名した場合のみ `-Model`)。旧 codex-env.json の扱いは `references/codex-invocation.md` 2-1。
 7. **実装役エージェントの確認**: Agentツールで使えるエージェント種別に `r-super-loop-powers:builder`(Sonnet 5.5)があることを確認する。無い場合(更新後に再起動していない等)はユーザーに報告して停止する。**汎用エージェントや `model: sonnet` 指定で実装を代行させない**。
 8. **対象プロジェクトの git 確認**: git リポジトリでない、またはコミットが1つも無い場合、`impl-check.ps1` は基準コミットが無いと実装役の変更を判定できない。そう説明して `git init` + 初回コミットを承認してもらう。**承認なしでワークフローBを開始しない。** Opus が自分の判断で `git init` やコミットをしない。
-9. **手順書の読込**: state.md の phase が `goal-definition`(または新規ゴール)なら `references/workflow-a.md` を、それ以外なら `references/workflow-b.md` を読む。**両方は読まない**(A-8 → B-1 の境では境界リセットの後に B を読む)。state.md の phase が `parallel` か、`parallel-base:` 欄があれば `references/parallel.md` も読む。
+9. **手順書の読込**: state.md の phase が `goal-definition`(または新規ゴール)なら `references/workflow-a.md` を、それ以外なら `references/workflow-b.md` を読む。**両方は読まない**(A-8 → B-1 の境では境界リセットの後に B を読む)。state.md の phase が `parallel` か、`parallel-base:` 欄があれば `references/parallel.md` も読む。 評価(`eval-contract: 1` のゴール)は `references/evaluation.md`。
 
 
 ## ディレクトリ契約
@@ -58,6 +58,11 @@ docs/r-super-loop-powers/<goal-slug>/
 ├── codex-runs/              # codex の実行記録
 ├── scout/                   # スカウトの報告(scout.ps1 が書く)
 ├── impl-runs/               # 実装役への委譲記録
+├── eval-plan.md             # 評価計画(JSON。references/evaluation.md)
+├── eval-runs/               # 評価の実行記録
+├── events/                  # 状態変更の記録(loop-log.ps1 が書く)
+├── agreement/               # 承認時点の写し
+├── follow-ups/              # あとで見つかった問題
 └── milestones/<n>-<名前>/
     ├── submission.md / gate-decision.md / decisions.md
     ├── grareco-input.md / grareco.png
@@ -82,6 +87,7 @@ docs/r-super-loop-powers/<goal-slug>/
 - codex-env: <codex-env.json の絶対パス>                 # 起動時チェック6で生成
 - codex-run: <実行中の codex 委譲ラベル。なければ ->     # 起動したら記入、判定が確定したら消す
 - parallel-base: <ベースの作業ツリー>   # 並行の子だけ(references/parallel.md)
+- eval-contract: 1   # A-0 で最初から書く(references/evaluation.md)
 - updated: YYYY-MM-DD HH:MM
 ```
 
@@ -167,7 +173,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\bin\loop-log.ps
 
 ## プラグインのフック
 
-プラグインは 3 つのフックを持つ: SessionStart(再開パケットの注入)・PostToolUse(Agent 呼び出し後の文脈メーター)・Stop(人間向け応答チェック)。前 2 つは「境界リセット」のとおり。Stop は、ゴールループ中(phase が done でない state.md がある)にあなたが人間へ返す応答を、日本語か / 結論やお願いが冒頭か / 答え方が明確か / 内部用語を説明なしに使っていないか / 端的か、の5点で検査する。`[r-super-loop-powers] 人間向けの応答を書き直してください` で始まる指摘を受けたら、内容は変えずに書き直して返す(1回だけ)。結果は `hook-log.md` に残り、判定役が動かないときは検査なしで通る。
+プラグインは 3 つのフックを持つ: SessionStart(再開パケットの注入)・PostToolUse(Agent 呼び出し後の文脈メーター)・Stop(人間向け応答チェック)。Stop は、ゴールループ中(phase が done でない state.md がある)にあなたが人間へ返す応答を、日本語か / 結論やお願いが冒頭か / 答え方が明確か / 内部用語を説明なしに使っていないか / 端的か、の5点で検査する。`[r-super-loop-powers] 人間向けの応答を書き直してください` で始まる指摘を受けたら、内容は変えずに書き直して返す(1回だけ)。結果は `hook-log.md` に残り、判定役が動かないときは検査なしで通る。
 
 ## 読むものと読まないもの(文脈を薄く保つ)
 

@@ -217,6 +217,99 @@ git -C $empty init -q 2>$null
 $p5 = Invoke-Prepare $empty (Join-Path $empty 'docs\r-super-loop-powers\g') 'm1-impl'
 Check 'prepare-needs-commit' ($p5.Code -ne 0) $p5.Out
 
+
+# --- eval-first M1: -Prepare refuses without a ready evaluation plan; -SaveReport keeps a check record --------
+$tplEval = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\skills\r-super-loop-powers\templates\eval-plan.md'), $utf8)
+$sampleEval = [regex]::Match($tplEval, '(?ms)^```json[ \t]*\r?\n(.*?)^```[ \t]*\r?$').Groups[1].Value
+function New-EvalGoal([string]$Repo, [string]$Name, [bool]$Contract, [string]$Milestone, [object]$Plan) {
+    $g = Join-Path $Repo "docs\r-super-loop-powers\$Name"
+    New-Item -ItemType Directory -Path $g -Force | Out-Null
+    $st = "# state - $Name`n- phase: milestone-implementation`n- milestone: $Milestone`n"
+    if ($Contract) { $st += "- eval-contract: 1`n" }
+    $st += "- updated: 2026-12-10 10:00`n"
+    [IO.File]::WriteAllText((Join-Path $g 'state.md'), $st, $utf8)
+    if ($null -ne $Plan) {
+        [IO.File]::WriteAllText((Join-Path $g 'eval-plan.md'), ("# plan`n`n$fence" + "json`n" + ($Plan | ConvertTo-Json -Depth 12) + "`n$fence`n"), $utf8)
+    }
+    return $g
+}
+function Add-ProbeEvidence([string]$Goal, $Plan) {
+    $env1 = $Plan.environment[0]
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $hash = (($sha.ComputeHash($utf8.GetBytes([string]$env1.probe)) | ForEach-Object { $_.ToString('x2') }) -join '')
+    New-Item -ItemType Directory -Path (Join-Path $Goal 'eval-runs') -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $Goal 'eval-runs\probe-E1.out.txt'), "5`n", $utf8)
+    $ev = [ordered]@{ envId = 'E1'; probeHash = $hash; at = '2026-12-10T10:00:00+09:00'; exitCode = 0; outputPath = 'eval-runs/probe-E1.out.txt' }
+    [IO.File]::WriteAllText((Join-Path $Goal 'eval-runs\probe-E1.json'), ($ev | ConvertTo-Json), $utf8)
+}
+function Get-Files([string]$Dir) { return (@(Get-ChildItem -LiteralPath $Dir -Recurse -File -Force -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName.Substring($Dir.Length) } | Sort-Object) -join '|') }
+
+$r = New-Repo; $b = Get-Head $r
+$g = New-EvalGoal $r 'ge1' $true '1-count-lines' $null
+$before = Get-Files $g
+$p = Invoke-Prepare $r $g 'm1-impl'
+Check 'prepare-eval-incomplete' ($p.Code -ne 0 -and $p.Out -match '(?m)^STATUS: REFUSED' -and $p.Out -match '(?m)^NEXT: .*eval-plan\.ps1 .*-Stage implementation -Milestone 1-count-lines' -and (Get-Files $g) -eq $before -and -not (Test-Path -LiteralPath (Join-Path $g 'impl-runs'))) $p.Out
+
+$plan = $sampleEval | ConvertFrom-Json
+$g = New-EvalGoal $r 'ge2' $true '1-count-lines' $plan
+$p = Invoke-Prepare $r $g 'm1-impl'
+Check 'prepare-eval-environment-planned' ($p.Code -ne 0 -and $p.Out -match '(?m)^STATUS: REFUSED' -and $p.Out -match "environment 'E1'" -and -not (Test-Path -LiteralPath (Join-Path $g 'impl-runs'))) $p.Out
+
+$plan.environment[0].status = 'ready'; $plan.environment[0].probeRef = 'eval-runs/probe-E1.json'
+$g = New-EvalGoal $r 'ge3' $true '1-count-lines' $plan
+$p = Invoke-Prepare $r $g 'm1-impl'
+Check 'prepare-eval-ready-without-evidence' ($p.Code -ne 0 -and $p.Out -match '(?m)^STATUS: REFUSED' -and $p.Out -match 'probeRef') $p.Out
+Add-ProbeEvidence $g $plan
+$p = Invoke-Prepare $r $g 'm1-impl'
+Check 'prepare-eval-ok' ($p.Code -eq 0 -and $p.Out -match '(?m)^STATUS: OK' -and (Test-Path -LiteralPath (Join-Path $g 'impl-runs\m1-impl.base.txt'))) $p.Out
+
+# the target milestone comes from state.md, not from the label
+$g = New-EvalGoal $r 'ge4' $true '2-other' $plan
+Add-ProbeEvidence $g $plan
+$p = Invoke-Prepare $r $g 'm1-impl'
+Check 'prepare-milestone-from-state-not-label' ($p.Code -ne 0 -and $p.Out -match '(?m)^STATUS: REFUSED' -and $p.Out -match "'2-other' is not in milestones") $p.Out
+$g = New-EvalGoal $r 'ge5' $true '1-count-lines' $plan
+Add-ProbeEvidence $g $plan
+$p = Invoke-Prepare $r $g 'm9-impl'
+Check 'prepare-label-does-not-pick-milestone' ($p.Code -eq 0 -and $p.Out -match '(?m)^STATUS: OK') $p.Out
+
+# no contract: nothing new is checked
+$g = New-EvalGoal $r 'ge6' $false '1-count-lines' $null
+$p = Invoke-Prepare $r $g 'm1-impl'
+Check 'prepare-no-contract-unchanged' ($p.Code -eq 0 -and $p.Out -match '(?m)^STATUS: OK') $p.Out
+
+# check.json: saved on every -SaveReport (contract or not), with the real verdict; the first one stays
+$g = New-EvalGoal $r 'ge7' $true '1-count-lines' $plan
+Add-ProbeEvidence $g $plan
+$b7 = Get-Head $r
+$p = Invoke-Prepare $r $g 'm1-impl'
+Set-Change $r 'check-new.txt'
+$rep = New-Report @{ changed_files = @('check-new.txt') }
+$s = Invoke-Save $r $g 'm1-impl' $rep
+$cf = Join-Path $g 'impl-runs\m1-impl.check.json'
+$cj = $null
+if (Test-Path -LiteralPath $cf) { $cj = [IO.File]::ReadAllText($cf, $utf8) | ConvertFrom-Json }
+Check 'check-json-saved' ($s.Code -eq 0 -and $null -ne $cj -and $cj.label -eq 'm1-impl' -and $cj.status -eq 'OK' -and $cj.milestone -eq '1-count-lines' -and $cj.at -match '^\d{4}-\d{2}-\d{2}T' -and @($cj.changedFiles) -contains 'check-new.txt') ($s.Out + $cf)
+$s = Invoke-Save $r $g 'm1-impl' 'not json at all'
+$cj2 = [IO.File]::ReadAllText($cf, $utf8) | ConvertFrom-Json
+Check 'check-json-first-record-kept' ($s.Code -ne 0 -and $cj2.status -eq 'OK' -and $cj2.at -eq $cj.at) ($s.Out)
+$null = Invoke-Prepare $r $g 'm1-impl-2'
+$s = Invoke-Save $r $g 'm1-impl-2' 'not json at all'
+$cm = [IO.File]::ReadAllText((Join-Path $g 'impl-runs\m1-impl-2.check.json'), $utf8) | ConvertFrom-Json
+Check 'check-json-malformed' ($cm.status -eq 'MALFORMED' -and @($cm.changedFiles).Count -eq 0 -and $cm.milestone -eq '1-count-lines') ($s.Out)
+$s = Invoke-Save $r $g 'm8-impl' (New-Report @{})
+$cn = [IO.File]::ReadAllText((Join-Path $g 'impl-runs\m8-impl.check.json'), $utf8) | ConvertFrom-Json
+Check 'check-json-without-prepare' ($cn.status -eq 'MALFORMED' -and $cn.milestone -eq '') $s.Out
+$g8 = New-EvalGoal $r 'ge8' $false '1-count-lines' $null
+$null = Invoke-Prepare $r $g8 'm1-impl'
+$s = Invoke-Save $r $g8 'm1-impl' (New-Report @{ changed_files = @('check-new.txt') })
+Check 'check-json-without-contract' (Test-Path -LiteralPath (Join-Path $g8 'impl-runs\m1-impl.check.json')) $s.Out
+Remove-Item -LiteralPath (Join-Path $r 'check-new.txt') -Force
+$null = Invoke-Prepare $r $g8 'm2-impl'
+$s = Invoke-Save $r $g8 'm2-impl' (New-Report @{ changed_files = @() })
+$cb = [IO.File]::ReadAllText((Join-Path $g8 'impl-runs\m2-impl.check.json'), $utf8) | ConvertFrom-Json
+Check 'check-json-incomplete-verdict' ($cb.status -eq 'INCOMPLETE' -and @($cb.changedFiles).Count -eq 0) ($s.Out)
+
 if ($script:failures -gt 0) { Write-Output "FAILURES: $($script:failures)"; exit 1 }
 Write-Output 'ALL PASS'
 exit 0

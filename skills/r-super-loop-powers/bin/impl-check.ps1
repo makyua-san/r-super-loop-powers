@@ -43,8 +43,39 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'codex-common.ps1')
+. (Join-Path $PSScriptRoot 'eval-common.ps1')
+
+# Paths this run changed (set once the report is judged); the check record keeps whatever is known at exit time.
+$actual = @()
+
+# <label>.check.json: the verdict this script really reached, whatever the exit path. The first one stays:
+# a later re-check of the same label does not overwrite it. Only -SaveReport writes it.
+function Save-CheckRecord([string]$Status) {
+    if (-not $SaveReport) { return }
+    try {
+        $f = Join-Path $implDir "$Label.check.json"
+        if (Test-Path -LiteralPath $f) { return }
+        $ms = ''
+        $ctx = Join-Path $implDir "$Label.ctx.json"
+        if (Test-Path -LiteralPath $ctx) {
+            try { $c = (Read-TextFile $ctx) | ConvertFrom-Json; if ($c.milestone) { $ms = [string]$c.milestone } } catch { $ms = '' }
+        }
+        $rec = [ordered]@{ label = $Label; at = (Get-Date).ToString('o'); status = $Status; milestone = $ms; changedFiles = @($actual) }
+        if (-not (Test-Path -LiteralPath $implDir)) { New-Item -ItemType Directory -Path $implDir -Force | Out-Null }
+        Write-TextFile $f ($rec | ConvertTo-Json -Depth 4)
+    } catch { }
+}
+
+# The target milestone of the goal: the first word of state.md "- milestone:" (not guessed from the label).
+function Get-StateMilestone([string]$Dir) {
+    $t = Read-TextFile (Join-Path $Dir 'state.md')
+    $m = [regex]::Match($t, '(?m)^[ \t]*-[ \t]*milestone:[ \t]*(\S+)')
+    if ($m.Success -and $m.Groups[1].Value -ne '-') { return $m.Groups[1].Value }
+    return ''
+}
 
 function Complete-Check([string]$Status, [string]$Reason, [string]$Next) {
+    Save-CheckRecord $Status
     Write-Kv 'STATUS' $Status
     Write-Kv 'REASON' $Reason
     Write-Kv 'NEXT' $Next
@@ -144,6 +175,18 @@ if ($Prepare -or $SaveReport) {
     $reportPath = Join-Path $implDir "$Label.report.md"
 }
 if ($Prepare) {
+    # A goal with "- eval-contract: 1" cannot start implementing without a complete evaluation plan whose
+    # environment for this milestone is ready. Nothing is written when this refuses.
+    $prepMilestone = Get-StateMilestone $GoalDir
+    if (Test-EvalContract $GoalDir) {
+        $evalErrs = @(Get-EvalPlanErrors $GoalDir 'implementation' $prepMilestone)
+        if ($evalErrs.Count -gt 0) {
+            Write-Kv 'STATUS' 'REFUSED'
+            Write-Kv 'REASON' ('the evaluation plan is not ready for implementation of ' + $prepMilestone + ': ' + ((@($evalErrs | Select-Object -First 5)) -join '; '))
+            Write-Kv 'NEXT' "run eval-plan.ps1 -GoalDir `"$GoalDir`" -Stage implementation -Milestone $prepMilestone, fix eval-plan.md, then run -Prepare again"
+            exit 1
+        }
+    }
     if (Test-Path -LiteralPath $reportPath) {
         Write-Kv 'STATUS' 'REFUSED'
         Write-Kv 'REASON' "label '$Label' already has a report: $reportPath"
@@ -160,6 +203,7 @@ if ($Prepare) {
     if (-not (Test-Path -LiteralPath $implDir)) { New-Item -ItemType Directory -Path $implDir -Force | Out-Null }
     Write-TextFile $baseFile ($head + "`n")
     Write-SnapshotFile $preFile $lines
+    Write-TextFile (Join-Path $implDir "$Label.ctx.json") ((([ordered]@{ label = $Label; milestone = $prepMilestone; at = (Get-Date).ToString('o') }) | ConvertTo-Json))
     Write-Kv 'BASE_REF' $head
     Write-Kv 'SNAPSHOT' $preFile
     Write-Kv 'DIRTY_PATHS' $lines.Count

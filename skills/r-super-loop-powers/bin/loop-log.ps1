@@ -12,6 +12,12 @@
   Line endings follow the file (CRLF if it has any, else LF). UTF-8 without BOM.
   One named parameter per field because `powershell -File` cannot pass several
   values to one array parameter.
+  Every state change and every call-log line also leaves one small file in <goal-dir>\events\
+  (events\<yyyyMMddHHmmss>-<8 digits>.json) for the loop metrics; the call-log and state.md output
+  and their contents are not changed by it.
+  A goal whose state.md has "- eval-contract: 1" is checked before anything is written: the new phase
+  milestone-implementation / parallel needs a complete evaluation plan (eval-plan.ps1 -Stage plan), and the
+  contract line cannot be removed or changed. A refused call writes nothing at all.
   Saved as UTF-8 with BOM: the state.md keys are Japanese.
 #>
 [CmdletBinding()]
@@ -38,6 +44,7 @@ param(
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
 . (Join-Path $PSScriptRoot 'codex-common.ps1')
+. (Join-Path $PSScriptRoot 'eval-common.ps1')
 $Roles = @('fable', 'codex-techpm', 'codex-review', 'codex-grareco', 'codex-scout', 'codex-surveyor', 'sonnet-builder', 'haiku')
 
 function Stop-Failed([string]$Reason, [string]$Next) {
@@ -74,6 +81,37 @@ function Set-Field([string]$Text, [string]$Key, [string]$Value) {
     $m = [regex]::Match($Text, '(?m)^(\s*-\s*' + [regex]::Escape($Key) + ':)[ \t]*[^\r\n]*')
     if (-not $m.Success) { return $null }
     return $Text.Substring(0, $m.Index) + $m.Groups[1].Value + ' ' + $Value + $Text.Substring($m.Index + $m.Length)
+}
+
+# What kind of wait the "待ち" value is: none / parallel (並行中: ...) / human (人間: ...) / unknown.
+function Get-WaitKind([string]$Wait) {
+    $w = $Wait.Trim()
+    if (-not $w -or $w -eq '-') { return 'none' }
+    if ($w.StartsWith('並行中')) { return 'parallel' }
+    if ($w -match '^人間[:：]') { return 'human' }
+    return 'unknown'
+}
+
+# One small JSON file per state change / call, for the loop metrics. A failure here never fails the call.
+function Write-LoopEvent([string]$Kind, $Changes, [string]$EvWho, [string]$EvPurpose, [string]$AfterState) {
+    try {
+        $dir = Join-Path $GoalDir 'events'
+        if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+        $stamp = Get-Date -Format 'yyyyMMddHHmmss'
+        do {
+            $id = $stamp + '-' + ('{0:D8}' -f (Get-Random -Minimum 0 -Maximum 100000000))
+            $file = Join-Path $dir ($id + '.json')
+        } while (Test-Path -LiteralPath $file)
+        $ev = [ordered]@{
+            id = $id; at = (Get-Date).ToString('o'); kind = $Kind; changes = $Changes
+            who = $EvWho; purpose = $EvPurpose
+            phase = (Get-Field $AfterState 'phase'); milestone = (Get-Field $AfterState 'milestone')
+            checkpoint = (Get-Field $AfterState '次のCheckpoint'); waitKind = (Get-WaitKind (Get-Field $AfterState '待ち'))
+        }
+        Write-TextFile $file ($ev | ConvertTo-Json -Depth 6)
+    } catch {
+        Write-Kv 'WARN' 'event file was not written'
+    }
 }
 
 if (-not (Test-Path -LiteralPath $GoalDir -PathType Container)) { Stop-Failed "GoalDir does not exist: $GoalDir" '' }
@@ -123,7 +161,7 @@ if ($gateTag) {
     }
 }
 
-# 1. state.md -- validate every key before writing anything.
+# 1. state.md -- validate every key and build the whole new text in memory before writing anything.
 $newState = $stateText
 foreach ($key in $updates.Keys) {
     $r = Set-Field $newState $key $updates[$key]
@@ -134,6 +172,25 @@ if ($updates.Count -gt 0) {
     $r = Set-Field $newState 'updated' $now
     if ($null -eq $r) { Stop-Failed "state.md has no field 'updated'" '' }
     $newState = $r
+
+    # 1b. evaluation gate -- the contract is looked at before AND after the update, so a call that
+    # switches the contract off (-Clear / -Set) cannot slip past the plan check. Whatever the way the phase
+    # is set (-SetPhase, -Set 'phase=...', -Clear phase), the final value is what is checked.
+    $contractBefore = Test-EvalContractText $stateText
+    $contractAfter = Test-EvalContractText $newState
+    if ($contractBefore -and -not $contractAfter) {
+        Stop-Refused 'eval-contract cannot be removed or changed once the goal has it (the evaluation checks would be skipped)' 'keep "- eval-contract: 1" in state.md; nothing was written'
+    }
+    if (($contractBefore -or $contractAfter) -and $updates.Contains('phase')) {
+        $newPhase = Get-Field $newState 'phase'
+        if (@('milestone-implementation', 'parallel') -contains $newPhase) {
+            $evalErrs = @(Get-EvalPlanErrors $GoalDir 'plan' '')
+            if ($evalErrs.Count -gt 0) {
+                Stop-Refused ('the evaluation plan is incomplete: ' + ((@($evalErrs | Select-Object -First 5)) -join '; ')) "run eval-plan.ps1 -GoalDir `"$GoalDir`" -Stage plan; nothing was written"
+            }
+        }
+    }
+
     Write-TextFile $stateFile $newState
     # stdout stays ASCII: the console code page differs between Bash and PowerShell
     # hosts, and the values are in the file anyway.
@@ -159,6 +216,16 @@ if ($Who) {
     elseif (-not $logText.EndsWith("`n")) { $logText += $nl }
     Write-TextFile $logFile ($logText + $line + $nl)
     Write-Kv 'LOGGED' ("$now | $Who | $Phase")
+}
+
+# 2b. events -- one file per state change and one per call, whether or not the goal has an eval-contract.
+if ($updates.Count -gt 0) {
+    $changes = [ordered]@{}
+    foreach ($key in $updates.Keys) { $changes[$key] = @((Get-Field $stateText $key), ([string]$updates[$key]).Trim()) }
+    Write-LoopEvent 'state' $changes $Who $Purpose $newState
+}
+if ($Who) {
+    Write-LoopEvent 'call' ([ordered]@{}) $Who $Purpose $newState
 }
 
 # 3. marker -- only after a dry build proves the packet can be made from these files.

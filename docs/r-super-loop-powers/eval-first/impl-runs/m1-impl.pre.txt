@@ -1,0 +1,3 @@
+docs/r-super-loop-powers/eval-first/hook-log.md	3958de0b9b08ef10d8e8d8d0b2573b387968a635
+docs/r-super-loop-powers/eval-first/state.md	a8ca1251d361f446419064d550223dbb3f84a266
+docs/r-super-loop-powers/eval-first/resume-packet.md	5612df97706a9b12e9afff8d9e0cb29211031673

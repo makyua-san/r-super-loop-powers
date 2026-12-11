@@ -407,6 +407,64 @@ $r = Invoke-Par $p.C2 @('-Merge')
 $cf = @([regex]::Matches($r.Out, '(?m)^CONFLICT_FILE: ([^\r\n]*)') | ForEach-Object { $_.Groups[1].Value.Trim() })
 Check 'merge-conflict-stderr-not-parsed' ((Get-Kv $r.Out 'STATUS') -eq 'CONFLICT' -and $cf.Count -eq 1 -and $cf[0] -eq 'same.txt' -and (Get-Kv $r.Out 'NEXT') -notmatch 'warning') $r.Out
 
+
+# --- eval-first M1: -Prepare needs BOTH milestones ready in the evaluation plan; nothing is created otherwise ---
+$fenceP = '`' * 3
+$tplEval = [IO.File]::ReadAllText((Join-Path $root 'skills\r-super-loop-powers\templates\eval-plan.md'), $utf8)
+$sampleEval = [regex]::Match($tplEval, '(?ms)^```json[ \t]*\r?\n(.*?)^```[ \t]*\r?$').Groups[1].Value
+function New-TwoMilestonePlan([bool]$ReadyOne, [bool]$ReadyTwo) {
+    $pl = $sampleEval | ConvertFrom-Json
+    $e2 = ($pl.environment[0] | ConvertTo-Json | ConvertFrom-Json)
+    $e2.id = 'E2'
+    $pl.environment = @($pl.environment[0], $e2)
+    if ($ReadyOne) { $pl.environment[0].status = 'ready'; $pl.environment[0].probeRef = 'eval-runs/probe-E1.json' }
+    if ($ReadyTwo) { $pl.environment[1].status = 'ready'; $pl.environment[1].probeRef = 'eval-runs/probe-E2.json' }
+    $pl.milestones = [pscustomobject]@{
+        '1-one' = [pscustomobject]@{ criteria = @('C1'); environment = @('E1'); operations = @() }
+        '2-two' = [pscustomobject]@{ criteria = @('C1'); environment = @('E2'); operations = @() }
+    }
+    return $pl
+}
+function Add-EvalFiles([string]$Base, $Plan, [string[]]$EvidenceFor) {
+    $g = Join-Path $Base 'docs\r-super-loop-powers\g1'
+    W (Join-Path $g 'eval-plan.md') ("# plan`n`n$fenceP" + "json`n" + ($Plan | ConvertTo-Json -Depth 12) + "`n$fenceP`n")
+    foreach ($id in $EvidenceFor) {
+        $env1 = @($Plan.environment | Where-Object { $_.id -eq $id })[0]
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        $hash = (($sha.ComputeHash($utf8.GetBytes([string]$env1.probe)) | ForEach-Object { $_.ToString('x2') }) -join '')
+        W (Join-Path $g "eval-runs\probe-$id.out.txt") "5`n"
+        $ev = [ordered]@{ envId = $id; probeHash = $hash; at = '2026-12-10T10:00:00+09:00'; exitCode = 0; outputPath = "eval-runs/probe-$id.out.txt" }
+        W (Join-Path $g "eval-runs\probe-$id.json") ($ev | ConvertTo-Json)
+    }
+    git -C $Base add -A 2>$null; git -C $Base commit -q -m eval 2>$null
+}
+$stateEval = $stateLf.Replace('- updated:', "- eval-contract: 1`n- updated:")
+
+$d = New-Repo (Join-Path $t 'r-eval-none') $stateEval
+$before = Get-Snapshot $d
+$r = Invoke-Par (Join-Path $d 'docs\r-super-loop-powers\g1') @('-Prepare', '-Milestones', '1-one,2-two')
+$left = Assert-Nothing $d $before
+Check 'prepare-eval-incomplete' ($r.Code -ne 0 -and (Get-Kv $r.Out 'STATUS') -eq 'REFUSED' -and (Get-Kv $r.Out 'REASON') -match 'evaluation plan' -and $left -eq '') ($r.Out + $left)
+
+$d = New-Repo (Join-Path $t 'r-eval-one-ready') $stateEval
+Add-EvalFiles $d (New-TwoMilestonePlan $true $false) @('E1')
+$before = Get-Snapshot $d
+$r = Invoke-Par (Join-Path $d 'docs\r-super-loop-powers\g1') @('-Prepare', '-Milestones', '1-one,2-two')
+$left = Assert-Nothing $d $before
+Check 'prepare-eval-second-milestone-not-ready' ($r.Code -ne 0 -and (Get-Kv $r.Out 'STATUS') -eq 'REFUSED' -and (Get-Kv $r.Out 'REASON') -match '2-two' -and (Get-Kv $r.Out 'REASON') -notmatch '1-one:' -and $left -eq '') ($r.Out + $left)
+
+$d = New-Repo (Join-Path $t 'r-eval-other-ready') $stateEval
+Add-EvalFiles $d (New-TwoMilestonePlan $false $true) @('E2')
+$before = Get-Snapshot $d
+$r = Invoke-Par (Join-Path $d 'docs\r-super-loop-powers\g1') @('-Prepare', '-Milestones', '1-one,2-two')
+$left = Assert-Nothing $d $before
+Check 'prepare-eval-first-milestone-not-ready' ($r.Code -ne 0 -and (Get-Kv $r.Out 'STATUS') -eq 'REFUSED' -and (Get-Kv $r.Out 'REASON') -match '1-one' -and $left -eq '') ($r.Out + $left)
+
+$d = New-Repo (Join-Path $t 'r-eval-both-ready') $stateEval
+Add-EvalFiles $d (New-TwoMilestonePlan $true $true) @('E1', 'E2')
+$r = Invoke-Par (Join-Path $d 'docs\r-super-loop-powers\g1') @('-Prepare', '-Milestones', '1-one,2-two')
+Check 'prepare-eval-both-ready-ok' ($r.Code -eq 0 -and (Get-Kv $r.Out 'STATUS') -eq 'OK') $r.Out
+
 $b = [IO.File]::ReadAllBytes($script)
 Check 'script-has-bom' ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) 'save parallel.ps1 as UTF-8 with BOM'
 

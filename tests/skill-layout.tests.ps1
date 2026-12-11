@@ -132,6 +132,16 @@ Check 'tpl-retro-parallel' ($rt -match '(?m)^- 並行' -and $rt -match '直列�
 Check 'readme-parallel' ($readme -match 'parallel\.ps1' -and $readme -match 'マイルストーンの並行') 'README parallel'
 Check 'skill-parallel' ($s -match 'references/parallel\.md' -and $s -match 'parallel-base:' -and $s -match 'parallel-log\.md' -and $s -match 'learning \| parallel \| done') 'SKILL.md parallel pointers'
 
+# eval-first M1: the evaluation procedure (references/evaluation.md) is wired into SKILL.md and workflow-a.
+$ev = Get-Text (Join-Path $skillDir 'references\evaluation.md')
+$sub = Get-Text (Join-Path $tpl 'approval-submission.md')
+$evRefsInA = ([regex]::Matches($a, 'references/evaluation\.md')).Count
+Check 'evaluation-ref' ($ev -ne '' -and $s -match 'references/evaluation\.md' -and $evRefsInA -ge 5 -and $s -match '(?m)^├── eval-plan\.md' -and $s -match 'eval-runs/' -and $s -match '(?m)^├── events/' -and $s -match 'agreement/' -and $s -match 'follow-ups/' -and $s -match '- eval-contract: 1') 'SKILL.md / workflow-a.md must point to references/evaluation.md; the directory contract lists the new files'
+Check 'evaluation-keeps-triggers-and-gates' ($s -match '^---\r?\nname: r-super-loop-powers\r?\ndescription: [^\r\n]*ゴールループ[^\r\n]*goal loop[^\r\n]*ゴールエンジニアリング開発' -and $s -match '(?m)^## ゲート保護ルール' -and $s -match 'SK-007' -and $s -match 'SK-009' -and $s -match 'NFR-05') 'description keeps the launch words; the gate protection rules stay'
+Check 'evaluation-steps' ($ev -match 'eval-contract: 1' -and $ev -match 'impl-check\.ps1 -Prepare' -and $ev -match 'parallel\.ps1 -Prepare' -and $ev -match 'frameCriterion' -and $ev -match 'humanReview' -and $ev -match 'needsHuman' -and $ev -match 'gate-decision-<連番>\.md' -and $ev -match 'gate-decision\.md` は最新' -and $ev -match '人間: ') 'evaluation.md content (A-0 contract / -Prepare entry / A-6 check / needsHuman / numbered gate decisions)'
+Check 'evaluation-submission-field' ($sub -match '評価計画' -and $sub -match 'eval-plan\.ps1') 'approval-submission.md has the evaluation plan field'
+Check 'evaluation-template' ((Test-Path -LiteralPath (Join-Path $tpl 'eval-plan.md')) -and (Test-Path -LiteralPath (Join-Path $root 'skills-codex\r-super-loop-powers\templates\eval-plan.md'))) 'eval-plan.md template in both skill trees'
+
 if ($script:failures -gt 0) { Write-Output "FAILURES: $($script:failures)"; exit 1 }
 Write-Output 'ALL PASS'
 exit 0

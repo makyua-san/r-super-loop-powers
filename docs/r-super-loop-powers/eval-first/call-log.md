@@ -19,3 +19,7 @@
 2026-12-10 23:53 | codex-techpm | goal-definition | A-4 techpm-assessment 起動
 2026-12-11 00:07 | codex-techpm | goal-definition | A-4 techpm-assessment 回収(STATUS OK)
 2026-12-11 00:09 | fable | goal-definition | A-6 Goal Gate PASS
+2026-12-11 19:41 | fable | milestone-implementation | B-1 1-eval-plan 開始確認
+2026-12-11 20:08 | sonnet-builder | milestone-implementation | B-2 m1-impl
+2026-12-11 20:12 | fable | milestone-implementation | B-6 1-eval-plan PASS
+2026-12-11 20:14 | codex-grareco | milestone-implementation | 中間クローズ m1 グラレコ(STATUS OK)

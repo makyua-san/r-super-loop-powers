@@ -32,7 +32,7 @@ codex の起動・完了判定・STATUS の読み方は `references/codex-invoca
 ## 工程
 
 **A-0 Goal Seed保存(Opus)**
-ユーザーの「やりたいこと」を原文のまま `goal-seed.md` に保存する。要約・整形しない。`<goal-slug>` を決め、ディレクトリと state.md(phase: goal-definition, 強度: 未確定)、空の call-log.md(`loop-log.ps1` が初回の記録時に作るので省略可)、`templates/assumptions.md` の形式で空の仮定台帳、`templates/hearing-log.md` の形式で空のヒアリング記録を作成する。
+ユーザーの「やりたいこと」を原文のまま `goal-seed.md` に保存する。要約・整形しない。`<goal-slug>` を決め、ディレクトリと state.md(phase: goal-definition, 強度: 未確定)、空の call-log.md(`loop-log.ps1` が初回の記録時に作るので省略可)、`templates/assumptions.md` の形式で空の仮定台帳、`templates/hearing-log.md` の形式で空のヒアリング記録を作成する。 state.md には `eval-contract: 1` の行を最初から含める(評価は `references/evaluation.md` 1)。
 
 続けて、ヒアリング Fable に渡す材料を揃える(Fable の消費を増やさないため、ここは Opus が行う):
 1. **Goal Seed 保存**: 上の保存(原文のまま `goal-seed.md`、ディレクトリ・state.md・仮定台帳・ヒアリング記録)を先に済ませる。2 以降はこの後に行う。
@@ -72,14 +72,14 @@ codex の起動・完了判定・STATUS の読み方は `references/codex-invoca
   代理Fableへの依頼文に必ず含める: 「あなたはユーザーの代理として**ユーザー目線で**回答する。根拠は goal-frame.md と hearing-log.md。技術PMの見解が添付されている場合、技術的な実現性・リスクの評価はそれを前提とし、ユーザー価値の観点で選べ。技術PMの評価とユーザー価値が衝突し、選択でユーザー体験が大きく変わる場合は回答せず `ASK_HUMAN:` を返せ。**ユーザー固有の判断(好み・業務文脈・優先順位)が必要でヒアリング記録から導けない問い、否定リスト該当、エスカレーション発火条件該当の問いには、回答せず `ASK_HUMAN: <人間向けの質問文>` と返せ**。新しい懸念が出たら、1 回 10 分を超える実測は運用で見る懸念に置け。それを承認基準にしたいときは `ASK_HUMAN:` で利用者に確かめよ。」 ASK_HUMANが返った質問のみ人間へ提示し、回答を hearing-log.md に追記して代理Fableへ共有する。主要決定(採用アプローチ・設計承認・主要な技術選択)は goal-plan.md の「主要設計判断(Fable代理回答 / 技術PM回答による)」欄に、**どちらの回答を根拠にしたか**を付けて記録する。往復ごとに `loop-log.ps1 -Who fable|codex-techpm` で記録する。
 **未知の振り分け**: ヒアリング・ブレスト中に人間または代理Fableが「決めていない / わからない」と答えた問いは、その場で追及せず**仮説化して assumptions.md に記録し、続行する**。goal-frame.md の未知マップと突き合わせる。plan に書く対象ファイル・関数で場所が分からないものはスカウト(`bin/scout.ps1`)に投げる。
 **MVPでは plan 完成後に技術PMの実装アセスを取る**(「技術PM(Codex)共通契約」の実装アセス)。これが無いまま A-5 へ進まない。
-完了後、spec/planへの相対リンクとマイルストーン一覧を `goal-plan.md` に集約し、**Checkpoint印を付ける**(policy.md「Checkpointとマイルストーン粒度」: Checkpoint = ユーザー価値をE2Eで評価できる点。最終マイルストーンは必ずCheckpoint)。「主要設計判断(Fable代理回答 / 技術PM回答による)」欄もここに置く。同じ Checkpoint に 2 つ以上のマイルストーンがあれば、並行の候補を判定して `## 並行候補` に書く(`references/parallel.md` 1)。
+完了後、spec/planへの相対リンクとマイルストーン一覧を `goal-plan.md` に集約し、**Checkpoint印を付ける**(policy.md「Checkpointとマイルストーン粒度」: Checkpoint = ユーザー価値をE2Eで評価できる点。最終マイルストーンは必ずCheckpoint)。「主要設計判断(Fable代理回答 / 技術PM回答による)」欄もここに置く。同じ Checkpoint に 2 つ以上のマイルストーンがあれば、並行の候補を判定して `## 並行候補` に書く(`references/parallel.md` 1)。 評価計画 `eval-plan.md` もここで書き、`eval-plan.ps1 -Stage plan` を通す(`references/evaluation.md` 1)。
 
 **A-5 Approval Submission(Opus)**
-state.md を読み直してから、`templates/approval-submission.md` に従い、Goal Plan承認用の submission を作成する(対象: Goal Plan全体。**Checkpoint配置**・残存未知リスト・仮定台帳サマリを含める)。保存先: `goal-plan-submission.md`(goal直下)。
+state.md を読み直してから、`templates/approval-submission.md` に従い、Goal Plan承認用の submission を作成する(対象: Goal Plan全体。**Checkpoint配置**・残存未知リスト・仮定台帳サマリを含める)。保存先: `goal-plan-submission.md`(goal直下)。 評価計画を添付し、評価計画の欄を埋める(`references/evaluation.md` 1)。
 
 **A-6 Goal Gate(ゲートFable・新規インスタンス)**
 前提確認: goal-frame.md と submission が存在すること。
-共通契約に従い goal-frame.md 全文 + submission 全文 + assumptions.md の未検証仮定を渡し、判定観点(適合性・残存未知の許容性・仮定の事実扱い・否定リスト)に加えて「**Checkpoint配置が『人間の受け入れテスト1回でE2E価値を評価できる』単位か**」、MVPでは「**1 回 10 分を超える実測が、利用者の確認なしに承認基準や検証コマンドに入っていないか**」で「この計画で元の目的を達成できるか」を判定させる。品質の細部ではなくゴール整合性を中心に見る。
+共通契約に従い goal-frame.md 全文 + submission 全文 + assumptions.md の未検証仮定を渡し、判定観点(適合性・残存未知の許容性・仮定の事実扱い・否定リスト)に加えて「**Checkpoint配置が『人間の受け入れテスト1回でE2E価値を評価できる』単位か**」、MVPでは「**1 回 10 分を超える実測が、利用者の確認なしに承認基準や検証コマンドに入っていないか**」で「この計画で元の目的を達成できるか」を判定させる。品質の細部ではなくゴール整合性を中心に見る。 評価計画は、Goal Frame の各承認基準が `criteria[].frameCriterion` か `humanReview` のどちらかに現れているかも確かめさせる(`references/evaluation.md` 1)。
 結果を `goal-gate-decision.md`(goal直下)に保存し、`loop-log.ps1 -Who fable` で記録する。
 
 **A-7 差し戻し処理(Opus)**
@@ -91,4 +91,4 @@ state.md を読み直してから、`templates/approval-submission.md` に従い
 Fable PASS後、人間に提示して実装へ進む承認を得る。
 - **MVP(WHATレベル)**: 提示は「ゴール解釈(goal-frameの方向)・要件・制約・マイルストーン一覧とCheckpoint配置・仮定台帳サマリ・並行候補(あれば)」に限定し、spec/planは参照リンクとして添付する(HOW詳細は承認対象にしない)。
 - **高信頼**: 従来通り Goal Plan(と goal-frame)を提示する。
-承認されたら **境界リセット**(SKILL.md)を行う: `loop-log.ps1 -GoalDir "<goal-dir>" -SetPhase milestone-implementation -SetMilestone "1-<名前>" -SetCheckpoint "<n>-<名前>" -SetGate impl-gate -Clear 待ち -Mark` の 1 回で state.md を更新して印を置き、人間に `/clear` と「続けて」を頼んでターンを終える。再開後に `references/workflow-b.md` を読んで B-1 へ。最初のマイルストーンが了承済みの並行の組なら、この `-Mark` の代わりに `references/parallel.md` 2 の準備を行う。
+承認されたら **境界リセット**(SKILL.md)を行う: `loop-log.ps1 -GoalDir "<goal-dir>" -SetPhase milestone-implementation -SetMilestone "1-<名前>" -SetCheckpoint "<n>-<名前>" -SetGate impl-gate -Clear 待ち -Mark` の 1 回で state.md を更新して印を置き、人間に `/clear` と「続けて」を頼んでターンを終える。再開後に `references/workflow-b.md` を読んで B-1 へ。最初のマイルストーンが了承済みの並行の組なら、この `-Mark` の代わりに `references/parallel.md` 2 の準備を行う。 評価計画は承認資料に含める。実装の開始は `impl-check.ps1 -Prepare`(並行は `parallel.ps1 -Prepare`)の検査を必ず通る(`references/evaluation.md` 2)。

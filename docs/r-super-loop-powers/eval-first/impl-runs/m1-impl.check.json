@@ -1,0 +1,25 @@
+{
+    "label":  "m1-impl",
+    "at":  "2026-12-11T20:08:17.0174098+09:00",
+    "status":  "OK",
+    "milestone":  "",
+    "changedFiles":  [
+                         "skills-codex/r-super-loop-powers/templates/approval-submission.md",
+                         "skills/r-super-loop-powers/SKILL.md",
+                         "skills/r-super-loop-powers/bin/impl-check.ps1",
+                         "skills/r-super-loop-powers/bin/loop-log.ps1",
+                         "skills/r-super-loop-powers/bin/parallel.ps1",
+                         "skills/r-super-loop-powers/references/workflow-a.md",
+                         "skills/r-super-loop-powers/templates/approval-submission.md",
+                         "tests/impl-check.tests.ps1",
+                         "tests/loop-log.tests.ps1",
+                         "tests/parallel.tests.ps1",
+                         "tests/skill-layout.tests.ps1",
+                         "skills-codex/r-super-loop-powers/templates/eval-plan.md",
+                         "skills/r-super-loop-powers/bin/eval-common.ps1",
+                         "skills/r-super-loop-powers/bin/eval-plan.ps1",
+                         "skills/r-super-loop-powers/references/evaluation.md",
+                         "skills/r-super-loop-powers/templates/eval-plan.md",
+                         "tests/eval-plan.tests.ps1"
+                     ]
+}

@@ -30,6 +30,11 @@
 ## テスト・検証証拠の要約
 <実行した検証と結果。コマンドと結果の要点のみ。MVP強度では受け入れ基準に直結する検証+未知低減に効く検証のみでよい>
 
+## 評価計画(state.md に eval-contract: 1 があるゴールのみ。無ければ「対象外」)
+- eval-plan.md: <添付した版と、eval-plan.ps1 -Stage plan の結果(STATUS)>
+- 承認基準との対応: <Goal Frame の各承認基準が criteria[].frameCriterion か humanReview のどちらかに現れている旨>
+- 受け入れ方式: <conditional | always-human>。MVP でない・always-human は常に人間が受け入れる
+
 ## 残存未知リスト
 
 | 未知 | 重要度 | 許容可否の自己評価と理由 |

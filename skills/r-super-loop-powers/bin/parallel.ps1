@@ -33,6 +33,7 @@ param(
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } catch { }
 . (Join-Path $PSScriptRoot 'codex-common.ps1')
+. (Join-Path $PSScriptRoot 'eval-common.ps1')
 
 function Stop-Failed([string]$Reason, [string]$Next) {
     Write-Kv 'STATUS' 'FAILED'
@@ -240,6 +241,18 @@ function Invoke-Prepare {
     }
     $shaR = Invoke-Git $top @('rev-parse', 'HEAD')
     if ($shaR.Code -ne 0) { Stop-Failed ('git rev-parse HEAD failed: ' + (Join-Lines $shaR.Out)) '' }
+
+    # --- 0b. evaluation plan: a goal with "- eval-contract: 1" needs BOTH milestones ready for implementation.
+    # Still a check: nothing has been created or written yet. ---
+    if (Test-EvalContract $GoalDir) {
+        $evalProblems = @()
+        foreach ($it in $items) {
+            foreach ($pe in @(Get-EvalPlanErrors $GoalDir 'implementation' $it.name)) { $evalProblems += ("$($it.name): $pe") }
+        }
+        if ($evalProblems.Count -gt 0) {
+            Stop-Refused ('the evaluation plan is not ready for implementation: ' + ((@($evalProblems | Select-Object -First 5)) -join '; ')) "run eval-plan.ps1 -GoalDir `"$GoalDir`" -Stage implementation -Milestone <n-name> for each milestone, fix eval-plan.md, then run again"
+        }
+    }
 
     # --- 1. base state.md (the design.md gate lives in loop-log) ---
     $stateBytes = [IO.File]::ReadAllBytes($stateFile)
