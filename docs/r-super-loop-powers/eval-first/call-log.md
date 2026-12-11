@@ -23,3 +23,10 @@
 2026-12-11 20:08 | sonnet-builder | milestone-implementation | B-2 m1-impl
 2026-12-11 20:12 | fable | milestone-implementation | B-6 1-eval-plan PASS
 2026-12-11 20:14 | codex-grareco | milestone-implementation | 中間クローズ m1 グラレコ(STATUS OK)
+2026-12-11 20:14 | fable | milestone-implementation | B-1 2-eval-run 開始確認
+2026-12-11 20:15 | sonnet-builder | milestone-implementation | B-2 m2-impl 起動
+2026-12-11 20:47 | sonnet-builder | milestone-implementation | B-2 m2-impl 報告回収
+2026-12-11 20:53 | sonnet-builder | milestone-implementation | B-2 m2-impl-2 報告回収
+2026-12-11 20:56 | fable | milestone-implementation | B-6 2-eval-run 判定依頼
+2026-12-11 20:57 | fable | milestone-implementation | B-6 2-eval-run PASS
+2026-12-11 20:58 | codex-grareco | milestone-implementation | 中間クローズ m2 グラレコ(STATUS OK)

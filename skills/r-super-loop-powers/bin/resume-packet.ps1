@@ -30,6 +30,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'codex-common.ps1')
+. (Join-Path $PSScriptRoot 'eval-common.ps1')
 
 if (-not (Test-Path -LiteralPath $GoalDir -PathType Container)) { throw "GoalDir does not exist: $GoalDir" }
 $GoalDir = (Resolve-Path -LiteralPath $GoalDir).Path
@@ -176,10 +177,74 @@ $codexRun = Get-StateField $stateText 'codex-run'
 if ($codexRun -and $codexRun -ne '-') { $unfinished += "state.md の codex-run: $codexRun" }
 if ($unfinished.Count -gt 0) { $unf = (($unfinished | ForEach-Object { '- ' + $_ }) -join "`n") } else { $unf = '(なし)' }
 
+# --- 2b. evaluation state (only for goals with "eval-contract: 1") -----------------------------------
+# Pinned inside section 2 ("待ち") so that a cut of the cuttable sections can never lose it: where the plan is,
+# the latest verdict, what stopped and which decision is needed, and the humanReview of the target checkpoint.
+function Get-EvalWaitBlock([string]$GoalDir, [string]$StateText) {
+    $lines = New-Object System.Collections.Generic.List[string]
+    $lines.Add('評価(eval-contract: 1)')
+    $planPath = Join-Path $GoalDir 'eval-plan.md'
+    $agr = ''
+    $agrDir = Join-Path $GoalDir 'agreement'
+    if (Test-Path -LiteralPath $agrDir -PathType Container) {
+        $vers = @(Get-ChildItem -LiteralPath $agrDir -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^\d+$' } | Sort-Object { [int]$_.Name })
+        if ($vers.Count -gt 0) { $agr = 'agreement/' + $vers[$vers.Count - 1].Name }
+    }
+    if (-not $agr) { $agr = 'なし(合意版の記録がまだ無い)' }
+    if (Test-Path -LiteralPath $planPath -PathType Leaf) { $lines.Add("- 評価計画: $planPath(合意版: $agr)") }
+    else { $lines.Add("- 評価計画: 見つからない($planPath)(合意版: $agr)") }
+
+    $msKey = Get-StateField $StateText 'milestone'
+    $cpKey = Get-StateField $StateText '次のCheckpoint'
+    $runsRoot = Join-Path $GoalDir 'eval-runs'
+    $msDirs = @()
+    if (Test-Path -LiteralPath $runsRoot -PathType Container) { $msDirs = @(Get-ChildItem -LiteralPath $runsRoot -Directory -ErrorAction SilentlyContinue | Sort-Object Name) }
+    $any = $false
+    $stops = New-Object System.Collections.Generic.List[string]
+    foreach ($d in $msDirs) {
+        $st = $null
+        try { $st = Get-EvalMilestoneStatus $GoalDir $d.Name } catch { $lines.Add("- 最新の verdict($($d.Name)): (run 記録を読めない: $($_.Exception.Message))"); $any = $true; continue }
+        if ($st.RunCount -eq 0) { continue }
+        $any = $true
+        $hash12 = ([string]$st.Latest.criteriaHash)
+        if ($hash12.Length -gt 12) { $hash12 = $hash12.Substring(0, 12) }
+        $lines.Add("- 最新の verdict($($d.Name)): $($st.Verdict)(run $($st.Latest.run)・累積試行 $($st.Trial)・系列 $hash12)")
+        if ($null -ne $st.PreviousSeries) {
+            $ps = [string](Get-EvalProp $st.PreviousSeries 'criteriaHash')
+            if ($ps.Length -gt 12) { $ps = $ps.Substring(0, 12) }
+            $lines.Add("- 系列が変わった($($d.Name)): 基準・閾値が変わり、直前の系列($ps・試行 $(Get-EvalProp $st.PreviousSeries 'trials')・verdict $(Get-EvalProp $st.PreviousSeries 'verdict'))から別の系列になっている。decisions.md の記録と再承認を確かめる")
+        }
+        if ($st.Stopped) {
+            $stops.Add("- 止めた状態($($d.Name)): run $($st.Latest.run) が $($st.Verdict) で停止(criteriaHash $hash12)")
+            if ($st.Permitted) { $stops.Add("- 必要な判断($($d.Name)): 再開許可あり(decisions.md の機械欄が run $($st.Latest.run) を名指ししている。一度だけ有効。使うと次の run に resumedFrom が残る)") }
+            else { $stops.Add("- 必要な判断($($d.Name)): 再開するなら B-4 の判断参照と、run $($st.Latest.run)・reason $($st.Verdict)・criteriaHash を名指しした decisions.md の機械欄(evalResume)が要る。無い間 eval-run.ps1 は成果物が変わった実行を断る") }
+        }
+    }
+    if (-not $any) { $lines.Add('- 最新の verdict: 記録なし(eval-runs/ に run がまだ無い)') }
+    foreach ($x in $stops) { $lines.Add($x) }
+    if ($stops.Count -eq 0 -and $any) { $lines.Add('- 止めた状態: なし') }
+
+    $plan = Read-EvalPlan $GoalDir
+    $hrKey = $cpKey
+    if (-not $hrKey -or $hrKey -eq '-') { $hrKey = $msKey }
+    if ($plan.Ok -and (Test-EpHas $plan.Plan 'humanReview')) {
+        $hr = Get-EvalProp $plan.Plan.humanReview $hrKey
+        if ($null -ne $hr -and @($hr).Count -gt 0) { $lines.Add("- 対象の humanReview($hrKey): " + ((@($hr) | ForEach-Object { [string]$_ }) -join ' / ')) }
+        elseif ($null -ne $hr) { $lines.Add("- 対象の humanReview($hrKey): なし([])") }
+        else { $lines.Add("- 対象の humanReview($hrKey): 評価計画に該当するキーが無い") }
+    } elseif (-not $plan.Ok) { $lines.Add('- 対象の humanReview: 評価計画を読めない(' + ($plan.Errors -join '; ') + ')') }
+    return ($lines.ToArray() -join "`n")
+}
+$waitBody = $wait
+if (Test-EvalContractText $stateText) {
+    try { $waitBody = $wait + "`n`n" + (Get-EvalWaitBlock $GoalDir $stateText) }
+    catch { $waitBody = $wait + "`n`n評価(eval-contract: 1): 状態を組めなかった: " + $_.Exception.Message }
+}
+
 # --- assemble -------------------------------------------------------------------
 $sections = @(
     @{ N = 1; Title = 'state.md(全文)'; Body = $stateBody; Pin = $true },
-    @{ N = 2; Title = '待ち'; Body = $wait; Pin = $true },
+    @{ N = 2; Title = '待ち'; Body = $waitBody; Pin = $true },
     @{ N = 3; Title = '仮説自律の否定リスト(policy.md 原文)'; Body = $neg; Pin = $true },
     @{ N = 4; Title = '制約・承認基準・終了条件(goal-frame.md 原文)'; Body = $frame; Pin = $true },
     @{ N = 5; Title = '未完了の委譲'; Body = $unf; Pin = $true },

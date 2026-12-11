@@ -1,0 +1,21 @@
+{
+    "id":  "20261211205857-98901141",
+    "at":  "2026-12-11T20:58:57.4238914+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "milestone":  [
+                                      "2-eval-run",
+                                      "3-acceptance"
+                                  ],
+                    "次のゲート":  [
+                                  "impl-gate",
+                                  "impl-gate"
+                              ]
+                },
+    "who":  "codex-grareco",
+    "purpose":  "中間クローズ m2 グラレコ(STATUS OK)",
+    "phase":  "milestone-implementation",
+    "milestone":  "3-acceptance",
+    "checkpoint":  "3-acceptance",
+    "waitKind":  "none"
+}

@@ -128,6 +128,47 @@ Check 'no-state-fails' ($r.Code -ne 0) $r.Out
 $b = [IO.File]::ReadAllBytes($script)
 Check 'script-has-bom' ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) 'save resume-packet.ps1 as UTF-8 with BOM'
 
+# --- evaluation state (eval-first): fixed in the "待ち" section, only for goals with eval-contract: 1 ---------
+# A goal without the contract keeps the old output: section 2 is exactly the waiting text.
+Check 'packet-no-contract-unchanged' ($full -match '(?m)^## 2\. 待ち\s*\n\s*\n人間の受け入れテスト結果\s*\n\s*\n## 3\. ' -and -not $full.Contains('eval-contract') -and -not $full.Contains('評価計画') -and -not $full.Contains('humanReview')) 'a goal without eval-contract must not get an evaluation block'
+$g6 = Join-Path $loop 'g6'
+W (Join-Path $g6 'state.md') "# state - g6`n- phase: milestone-implementation`n- milestone: 2-two`n- 次のCheckpoint: 2-two`n- eval-contract: 1`n- 待ち: 人間: 停止の判断`n- updated: x`n"
+W (Join-Path $g6 'goal-frame.md') "## 制約`n- PINNED-CONSTRAINT`n`n## 承認基準`n1. PINNED-CRITERION`n`n## 終了条件`nPINNED-EXIT`n"
+$fence3 = '`' * 3
+W (Join-Path $g6 'eval-plan.md') ("# plan`n`n$fence3" + "json`n" + '{ "schemaVersion": 1, "humanReview": { "2-two": ["HR-ITEM-ALPHA", "HR-ITEM-BETA"], "1-one": [] } }' + "`n$fence3`n")
+$hash2 = 'b' * 64
+W (Join-Path $g6 'agreement\1\goal-frame.md') 'x'
+W (Join-Path $g6 'eval-runs\2-two\1.json') ('{ "run": 1, "milestone": "2-two", "criteriaHash": "' + $hash2 + '", "verdict": "continue", "trial": 1, "previousSeries": { "criteriaHash": "' + ('a' * 64) + '", "trials": 2, "verdict": "continue" } }')
+W (Join-Path $g6 'eval-runs\2-two\2.json') ('{ "run": 2, "milestone": "2-two", "criteriaHash": "' + $hash2 + '", "verdict": "continue", "trial": 2 }')
+W (Join-Path $g6 'eval-runs\2-two\3.json') ('{ "run": 3, "milestone": "2-two", "criteriaHash": "' + $hash2 + '", "verdict": "plateau", "trial": 3 }')
+$rows6 = @(1..400 | ForEach-Object { '| A' + $_ + ' | ' + ('仮' * 30) + ' | 未検証 |' })
+W (Join-Path $g6 'assumptions.md') ("| ID | 仮定 | 状態 |`n|---|---|---|`n" + ($rows6 -join "`n") + "`n")
+W (Join-Path $g6 'goal-plan.md') ("## マイルストーン`n" + ('M' * 5000) + "`n")
+$inj6 = Join-Path $t 'inject6.md'
+$r = Invoke-Packet $g6 @('-OutFile', $inj6, '-PolicyFile', $policy, '-MaxChars', '6500')
+$f6 = Get-Text (Join-Path $g6 'resume-packet.md')
+$i6 = Get-Text $inj6
+$sec2 = [regex]::Match($i6, '(?s)## 2\. 待ち.*?(?=\n## 3\. )').Value
+Check 'packet-keeps-eval-stop' ($r.Code -eq 0 -and $sec2.Contains('人間: 停止の判断') -and $sec2.Contains((Join-Path $g6 'eval-plan.md')) -and $sec2.Contains('agreement/1') -and $sec2.Contains('run 3 が plateau で停止') -and $sec2.Contains('必要な判断(2-two)') -and $sec2.Contains('evalResume') -and $sec2.Contains('HR-ITEM-ALPHA') -and $sec2.Contains('HR-ITEM-BETA') -and $sec2.Contains('最新の verdict(2-two): plateau')) $sec2
+Check 'packet-eval-pinned-when-cut' ($r.Out -match '(?m)^TRUNCATED: [1-9]' -and $i6.Contains('…(省略 ') -and $i6.Length -le 6500 -and $i6.Contains('run 3 が plateau で停止') -and $i6.Contains('PINNED-CRITERION')) ($r.Out + $i6.Length)
+Check 'packet-series-change-shown' ($sec2.Contains('系列が変わった(2-two)') -and $sec2.Contains(('a' * 12)) -and $sec2.Contains('試行 2')) $sec2
+Check 'packet-eval-full-has-it' ($f6.Contains('run 3 が plateau で停止') -and -not $f6.Contains('…(省略 ')) 'full file'
+$heads6 = @('## 1. state.md', '## 2. 待ち', '## 3. 仮説自律の否定リスト', '## 4. 制約', '## 5. 未完了の委譲', '## 6. 対象マイルストーン', '## 7. 未検証の仮定', '## 8. 直近の判定', '## 9. 直近 retro')
+$idx6 = @(); foreach ($h in $heads6) { $idx6 += $f6.IndexOf($h) }
+$ordered6 = $true
+for ($i = 0; $i -lt $idx6.Count; $i++) { if ($idx6[$i] -lt 0 -or ($i -gt 0 -and $idx6[$i] -lt $idx6[$i - 1])) { $ordered6 = $false } }
+Check 'packet-eval-keeps-section-order' $ordered6 ($idx6 -join ',')
+Check 'packet-eval-not-needed-decision-when-permitted' (-not $sec2.Contains('再開許可あり')) 'no decision yet'
+W (Join-Path $g6 'decisions.md') ("# decisions`n`n$fence3" + "json`n" + '{ "evalResume": [ { "milestone": "2-two", "run": 3, "reason": "plateau", "criteriaHash": "' + $hash2 + '", "decisionRef": "B-4 #1" } ] }' + "`n$fence3`n")
+$null = Invoke-Packet $g6 @('-PolicyFile', $policy)
+Check 'packet-shows-permission' ((Get-Text (Join-Path $g6 'resume-packet.md')).Contains('再開許可あり')) 'permission'
+# no run yet and a plan: say so, do not invent a verdict
+$g7 = Join-Path $loop 'g7'
+W (Join-Path $g7 'state.md') "- phase: goal-definition`n- eval-contract: 1`n- 待ち: -`n- updated: x`n"
+$null = Invoke-Packet $g7 @('-PolicyFile', $policy)
+$f7 = Get-Text (Join-Path $g7 'resume-packet.md')
+Check 'packet-eval-no-runs' ($f7.Contains('最新の verdict: 記録なし') -and $f7.Contains('評価計画: 見つからない')) $f7
+
 Remove-Item -LiteralPath $t -Recurse -Force -ErrorAction SilentlyContinue
 if ($script:failures -gt 0) { Write-Output "FAILURES: $($script:failures)"; exit 1 }
 Write-Output 'ALL PASS'

@@ -1,0 +1,1 @@
+docs/r-super-loop-powers/eval-first/hook-log.md	3d005a7d0331f1450c914d06e3bee448fb64c0fe

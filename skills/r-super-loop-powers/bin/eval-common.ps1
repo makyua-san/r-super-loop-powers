@@ -310,3 +310,244 @@ function Get-EvalPlanErrors([string]$GoalDir, [string]$Stage, [string]$Milestone
     }
     return $errs
 }
+
+# =====================================================================================================
+# M2: fingerprint of the artifact, run history, stop verdict. ASCII only. The only side effects here are
+# reading files and running git (read-only); nothing from the plan is executed here (eval-run.ps1 does that).
+# =====================================================================================================
+
+# The goal records (docs/r-super-loop-powers/) are not part of the artifact: saving a run, an output or a gate
+# decision must not invalidate the evidence that was just made.
+$script:EvalFingerprintExclude = 'docs/r-super-loop-powers/'
+
+# Property of a PSCustomObject or a hashtable; $null when absent.
+function Get-EvalProp($Obj, [string]$Name) {
+    if ($null -eq $Obj) { return $null }
+    if ($Obj -is [System.Collections.IDictionary]) { if ($Obj.Contains($Name)) { return $Obj[$Name] }; return $null }
+    $pp = $Obj.PSObject.Properties[$Name]
+    if ($null -ne $pp) { return $pp.Value }
+    return $null
+}
+
+function Get-EvalCount($Obj, [string]$Name) {
+    $v = Get-EvalProp $Obj $Name
+    if ($null -eq $v) { return 0 }
+    try { return [int]$v } catch { return 0 }
+}
+
+# Runs git (read-only use) and returns @{ Out; Err; Code }. stdout is decoded as UTF-8 so that NUL-separated
+# paths with Japanese characters or spaces survive.
+function Invoke-EvalGit([string]$WorkDir, [string[]]$GitArgs) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = 'git'
+    $psi.Arguments = ConvertTo-ArgLine (@('-C', $WorkDir) + $GitArgs)
+    $psi.UseShellExecute = $false
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.CreateNoWindow = $true
+    $enc = New-Object System.Text.UTF8Encoding($false)
+    $psi.StandardOutputEncoding = $enc
+    $psi.StandardErrorEncoding = $enc
+    $p = [System.Diagnostics.Process]::Start($psi)
+    $errTask = $p.StandardError.ReadToEndAsync()
+    $out = $p.StandardOutput.ReadToEnd()
+    $p.WaitForExit()
+    return @{ Out = $out; Err = $errTask.Result; Code = $p.ExitCode }
+}
+
+# Fingerprint of the artifact in WorkDir: the content hash of every tracked and untracked (not ignored) file,
+# with deleted tracked files marked. HEAD is NOT part of it: committing without changing any content gives the
+# same fingerprint. docs/r-super-loop-powers/ is left out. Throws when git or a hash fails: an unreadable state
+# must never become an "empty" fingerprint that looks like "nothing changed".
+function Get-ArtifactFingerprint([string]$WorkDir) {
+    if (-not (Test-Path -LiteralPath $WorkDir -PathType Container)) { throw "fingerprint: WorkDir does not exist: $WorkDir" }
+    $WorkDir = (Resolve-Path -LiteralPath $WorkDir).Path
+    $r = Invoke-EvalGit $WorkDir @('ls-files', '-z', '--cached', '--others', '--exclude-standard')
+    if ($r.Code -ne 0) { throw "fingerprint: git ls-files failed (exit $($r.Code)): $($r.Err.Trim())" }
+    $seen = @{}
+    foreach ($rel in $r.Out.Split([char]0)) {
+        if (-not $rel) { continue }
+        if ($rel.StartsWith($script:EvalFingerprintExclude)) { continue }
+        $seen[$rel] = $true
+    }
+    $paths = [string[]]@($seen.Keys)
+    [Array]::Sort($paths, [System.StringComparer]::Ordinal)
+    $sb = New-Object System.Text.StringBuilder
+    foreach ($rel in $paths) {
+        $full = Join-Path $WorkDir ($rel -replace '/', '\')
+        if (Test-Path -LiteralPath $full -PathType Leaf) { $h = Get-FileHashHex $full }
+        elseif (Test-Path -LiteralPath $full -PathType Container) { $h = 'dir' }
+        else { $h = 'deleted' }
+        [void]$sb.Append($rel).Append([char]0).Append($h).Append("`n")
+    }
+    return (Get-StringHashHex ("fp1`n" + $sb.ToString()))
+}
+
+# The stop thresholds with their defaults (minGain 1, plateauRuns 2, maxTrials 3).
+function Get-EvalStopSettings($Stop) {
+    $s = @{ MinGain = 1.0; PlateauRuns = 2; MaxTrials = 3 }
+    $v = Get-EvalProp $Stop 'minGain'; if ($null -ne $v) { $s.MinGain = [double]$v }
+    $v = Get-EvalProp $Stop 'plateauRuns'; if ($null -ne $v) { $s.PlateauRuns = [int]$v }
+    $v = Get-EvalProp $Stop 'maxTrials'; if ($null -ne $v) { $s.MaxTrials = [int]$v }
+    return $s
+}
+
+# Verdict for one series. $History = the runs of one milestone and one criteriaHash in order (the run just
+# measured is the last element); each needs score / requiredPassed / requiredTotal / incompleteCount.
+# Order: not measured completely -> incomplete; every required criterion passed -> pass; stagnation ->
+# plateau; trial limit -> max-trials; otherwise continue. Incomplete runs are not measurements: they take no
+# part in the stagnation count or the trial count.
+function Get-StopVerdict($History, $Stop) {
+    $cfg = Get-EvalStopSettings $Stop
+    $h = @($History | Where-Object { $null -ne $_ })
+    if ($h.Count -eq 0) { return 'incomplete' }
+    $last = $h[$h.Count - 1]
+    if ((Get-EvalCount $last 'incompleteCount') -gt 0) { return 'incomplete' }
+    $rt = Get-EvalCount $last 'requiredTotal'
+    if ($rt -gt 0 -and (Get-EvalCount $last 'requiredPassed') -ge $rt) { return 'pass' }
+    $valid = @($h | Where-Object { (Get-EvalCount $_ 'incompleteCount') -eq 0 })
+    $best = $null
+    $stag = 0
+    foreach ($r in $valid) {
+        $sc = [double](Get-EvalProp $r 'score')
+        if ($null -eq $best) { $best = $sc; continue }
+        # the first run has no stagnation; later runs stagnate when they gain less than minGain over the best so far
+        if (($sc - $best) -lt ($cfg.MinGain - 1e-9)) { $stag++ } else { $stag = 0 }
+        if ($sc -gt $best) { $best = $sc }
+    }
+    if ($stag -ge $cfg.PlateauRuns) { return 'plateau' }
+    if ($valid.Count -ge $cfg.MaxTrials) { return 'max-trials' }
+    return 'continue'
+}
+
+function ConvertTo-EvalCanon($V) {
+    if ($null -eq $V) { return '' }
+    if ($V -is [bool]) { if ($V) { return 'true' } else { return 'false' } }
+    if (($V -is [int]) -or ($V -is [long]) -or ($V -is [double]) -or ($V -is [decimal])) { return [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, '{0}', $V) }
+    return [string]$V
+}
+
+# The criteria, environments and holdouts a milestone uses, resolved from the plan.
+function Get-EvalMilestoneItems($Plan, [string]$Milestone) {
+    $res = [pscustomobject]@{ Found = $false; Criteria = @(); Environment = @(); Holdout = @() }
+    $ms = Get-EvalProp $Plan 'milestones'
+    $m = Get-EvalProp $ms $Milestone
+    if ($null -eq $m) { return $res }
+    $res.Found = $true
+    $crit = @()
+    foreach ($id in @(Get-EvalProp $m 'criteria')) {
+        foreach ($c in @(Get-EvalProp $Plan 'criteria')) { if ($null -ne $c -and [string](Get-EvalProp $c 'id') -eq [string]$id) { $crit += $c } }
+    }
+    $envs = @()
+    foreach ($id in @(Get-EvalProp $m 'environment')) {
+        foreach ($v in @(Get-EvalProp $Plan 'environment')) { if ($null -ne $v -and [string](Get-EvalProp $v 'id') -eq [string]$id) { $envs += $v } }
+    }
+    $hold = @()
+    foreach ($hh in @(Get-EvalProp $Plan 'holdout')) {
+        if ($null -eq $hh) { continue }
+        foreach ($c in $crit) { if ([string](Get-EvalProp $hh 'criterion') -eq [string](Get-EvalProp $c 'id')) { $hold += $hh; break } }
+    }
+    $res.Criteria = $crit
+    $res.Environment = $envs
+    $res.Holdout = $hold
+    return $res
+}
+
+# Hash of what a series is measured by: the milestone's criteria, the measuring conditions of its environments
+# (id / probe / needsHuman -- not status or probeRef), the stop thresholds, and the holdout definitions together
+# with the holdout file contents. Dates, "ready" updates and evidence file names are not part of it.
+function Get-EvalCriteriaHash($Plan, [string]$GoalDir, [string]$Milestone) {
+    $it = Get-EvalMilestoneItems $Plan $Milestone
+    $lines = New-Object System.Collections.Generic.List[string]
+    foreach ($c in @($it.Criteria | Sort-Object { [string](Get-EvalProp $_ 'id') })) {
+        $parts = @(@('id', 'required', 'command', 'expect', 'timeoutSec', 'frameCriterion') | ForEach-Object { ConvertTo-EvalCanon (Get-EvalProp $c $_) })
+        $lines.Add('criterion|' + ($parts -join '|'))
+    }
+    foreach ($v in @($it.Environment | Sort-Object { [string](Get-EvalProp $_ 'id') })) {
+        $parts = @(@('id', 'probe', 'needsHuman') | ForEach-Object { ConvertTo-EvalCanon (Get-EvalProp $v $_) })
+        $lines.Add('env|' + ($parts -join '|'))
+    }
+    $cfg = Get-EvalStopSettings (Get-EvalProp $Plan 'stop')
+    $lines.Add(('stop|' + (ConvertTo-EvalCanon $cfg.MinGain) + '|' + (ConvertTo-EvalCanon $cfg.PlateauRuns) + '|' + (ConvertTo-EvalCanon $cfg.MaxTrials)))
+    foreach ($hh in @($it.Holdout | Sort-Object { [string](Get-EvalProp $_ 'id') })) {
+        $p = [string](Get-EvalProp $hh 'path')
+        $content = 'missing'
+        $full = $null
+        try { $full = Join-Path $GoalDir $p } catch { $full = $null }
+        if ($full -and (Test-Path -LiteralPath $full -PathType Leaf)) { $content = Get-FileHashHex $full }
+        $lines.Add(('holdout|' + (ConvertTo-EvalCanon (Get-EvalProp $hh 'id')) + '|' + $p + '|' + (ConvertTo-EvalCanon (Get-EvalProp $hh 'criterion')) + '|' + $content))
+    }
+    return (Get-StringHashHex ("crit1`n" + ($lines.ToArray() -join "`n")))
+}
+
+function Get-EvalRunsDir([string]$GoalDir, [string]$Milestone) {
+    return (Join-Path (Join-Path $GoalDir 'eval-runs') $Milestone)
+}
+
+# The counted run records of a milestone (eval-runs/<milestone>/<n>.json), ordered by run number. A damaged
+# record throws: it must not be skipped silently. Callers wrap the result in @(...).
+function Get-EvalRuns([string]$GoalDir, [string]$Milestone) {
+    $dir = Get-EvalRunsDir $GoalDir $Milestone
+    if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return @() }
+    $items = New-Object System.Collections.Generic.List[object]
+    foreach ($f in @(Get-ChildItem -LiteralPath $dir -File -Filter '*.json')) {
+        if ($f.BaseName -notmatch '^\d+$') { continue }
+        $o = $null
+        try { $o = (Read-TextFile $f.FullName) | ConvertFrom-Json } catch { $o = $null }
+        if ($null -eq $o -or $o -isnot [System.Management.Automation.PSCustomObject]) { throw "eval run record is damaged: $($f.FullName)" }
+        $items.Add($o)
+    }
+    return @($items.ToArray() | Sort-Object { [int]$_.run })
+}
+
+# Resume permissions: JSON fences in <goal-dir>\decisions.md of the form
+#   { "evalResume": [ { "milestone", "run", "reason", "criteriaHash", "decisionRef" } ] }
+function Get-EvalResumeEntries([string]$GoalDir) {
+    $text = Read-TextFile (Join-Path $GoalDir 'decisions.md')
+    $entries = New-Object System.Collections.Generic.List[object]
+    if (-not $text) { return @() }
+    foreach ($m in [regex]::Matches($text, '(?ms)^[ \t]*```json[ \t]*\r?\n(.*?)^[ \t]*```[ \t]*\r?$')) {
+        $o = $null
+        try { $o = $m.Groups[1].Value | ConvertFrom-Json } catch { continue }
+        if ($o -isnot [System.Management.Automation.PSCustomObject]) { continue }
+        foreach ($e in @(Get-EvalProp $o 'evalResume')) { if ($null -ne $e) { $entries.Add($e) } }
+    }
+    return @($entries.ToArray())
+}
+
+# True when decisions.md has a machine entry that names exactly this stop run (milestone, run number, reason,
+# criteriaHash) and carries a B-4 decision reference.
+function Test-EvalResumePermitted([string]$GoalDir, $StopRun) {
+    foreach ($e in @(Get-EvalResumeEntries $GoalDir)) {
+        if ([string](Get-EvalProp $e 'milestone') -ne [string](Get-EvalProp $StopRun 'milestone')) { continue }
+        if ([string](Get-EvalProp $e 'run') -ne [string](Get-EvalProp $StopRun 'run')) { continue }
+        if ([string](Get-EvalProp $e 'reason') -ne [string](Get-EvalProp $StopRun 'verdict')) { continue }
+        if ([string](Get-EvalProp $e 'criteriaHash') -ne [string](Get-EvalProp $StopRun 'criteriaHash')) { continue }
+        if (-not (Test-EpText (Get-EvalProp $e 'decisionRef'))) { continue }
+        return $true
+    }
+    return $false
+}
+
+# State of one milestone's evaluation series, for eval-run.ps1 and the resume packet.
+function Get-EvalMilestoneStatus([string]$GoalDir, [string]$Milestone) {
+    $runs = @(Get-EvalRuns $GoalDir $Milestone)
+    $st = [pscustomobject]@{
+        Milestone = $Milestone; RunCount = $runs.Count; Latest = $null; Verdict = ''; Trial = 0
+        Stopped = $false; Permitted = $false; PreviousSeries = $null; SeriesRuns = @()
+    }
+    if ($runs.Count -eq 0) { return $st }
+    $latest = $runs[$runs.Count - 1]
+    $h = [string]$latest.criteriaHash
+    $series = @($runs | Where-Object { [string]$_.criteriaHash -eq $h })
+    $st.Latest = $latest
+    $st.Verdict = [string]$latest.verdict
+    $st.Trial = Get-EvalCount $latest 'trial'
+    $st.SeriesRuns = $series
+    $st.PreviousSeries = Get-EvalProp $series[0] 'previousSeries'
+    if (@('plateau', 'max-trials') -contains $st.Verdict) {
+        $st.Stopped = $true
+        $st.Permitted = (Test-EvalResumePermitted $GoalDir $latest)
+    }
+    return $st
+}

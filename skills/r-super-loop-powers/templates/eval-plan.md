@@ -2,7 +2,7 @@
 
 <!-- 保存先: goal 直下の eval-plan.md。作成者: Opus(A-4)。技術PMが測り方・環境・止める条件を具体化し、代理Fable(高信頼は人間)が承認する。JSON フェンスは 1 つだけ。`<` で始まる雛形の値を残さない。確認は `bin/eval-plan.ps1`。手順は `references/evaluation.md`。 -->
 
-各キーの意味(1 行ずつ):
+各キーの意味(1 行ずつ。`command` / `probe` / `prepare` は Windows PowerShell の文として別プロセスで実行される。`"..."` の中の `$` は展開されるので、そのまま渡したい文字列は `'...'` で囲む):
 
 - `schemaVersion`: 形式の版。常に 1。
 - `acceptance`: `conditional`(MVP のみ。条件が揃えば人間の受け入れを省ける)か `always-human`(常に人間が受け入れる)。
@@ -12,7 +12,7 @@
 - `stop`: 止める条件。`minGain`(これ未満の改善は停滞)、`plateauRuns`(停滞が続いたら止める回数)、`maxTrials`(試行の上限)。
 - `humanReview`: Checkpoint ごとに人間に見てほしい点の一覧。無いときは明示的に `[]`(キー自体は必須)。
 - `mock`: 見本。`status` は `required`(画面・CLI 出力・レポート・AI の出力例など)か `not-applicable`。`required` は `target` と `artifacts[]` を書き、人間に確かめた記録を `confirmedRef` に書く。`not-applicable` は `reason` が要る。
-- `holdout[]`(任意): 実装役に見せない確認項目。`id` / `path` / `criterion`。
+- `holdout[]`(任意): 実装役に見せない確認項目。`id` / `path`(goal 直下からの相対パスの検査用 `.ps1`。例 `evaluation/holdout/h1.ps1`。exit 0 で合格、対応する `criterion` の `timeoutSec` を引き継ぐ)/ `criterion`(対応する基準の ID)。
 - `milestones`: マイルストーン名(`<n>-<名前>`)ごとに、使う `criteria` の ID・`environment` の ID・宣言する `operations`(否定リストに触れうる操作。無ければ `[]`)。
 
 小さな作業の見本(画面の無い作業。基準 1 個・環境 1 行で足りる。そのまま埋めて使える):
@@ -45,7 +45,7 @@
     {
       "id": "E1",
       "prepare": "追加の準備は要らない(PowerShell 5.1 だけ)",
-      "probe": "powershell -NoProfile -Command \"$PSVersionTable.PSVersion.Major\"",
+      "probe": "powershell -NoProfile -Command '$PSVersionTable.PSVersion.Major'",
       "status": "planned",
       "needsHuman": false,
       "probeRef": ""

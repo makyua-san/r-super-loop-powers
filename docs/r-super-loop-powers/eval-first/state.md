@@ -1,7 +1,7 @@
 # state — eval-first
 - phase: milestone-implementation
 - 強度: MVP
-- milestone: 2-eval-run
+- milestone: 3-acceptance
 - 次のCheckpoint: 3-acceptance
 - 担当: opus-main
 - 次のゲート: impl-gate
@@ -9,4 +9,4 @@
 - skill-dir: C:\Users\makyu\Desktop\project\r-super-loop-powers\skills\r-super-loop-powers
 - codex-env: C:\Users\makyu\Desktop\project\r-super-loop-powers\docs\r-super-loop-powers\eval-first\codex-env.json
 - codex-run: -
-- updated: 2026-12-11 20:14
+- updated: 2026-12-11 20:58

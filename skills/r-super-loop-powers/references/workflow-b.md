@@ -31,6 +31,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\bin\impl-check.
   5. `## OPEN ASSUMPTIONS` — 関連する未検証仮定(assumptions.mdから)
   6. `## OUTPUT` — 「最終メッセージは impl-report 形式の JSON を ```json フェンス1つで返すこと」
 
+評価計画のあるゴール(`eval-contract: 1`)では、VERIFICATION の確認は `eval-plan.md` の criteria ID で指し示す(`references/evaluation.md` 3)。
+
 plan から転記するときは、`REQUIRED SUB-SKILL` / `superpowers:` / チェックボックス付きの手順指示など**エージェント向けの進め方の指示行を含めない**。コードや手順の中身だけを写す。
 
 **(2′) 再委譲のプロンプト**
@@ -71,6 +73,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\bin\impl-check.
 
 `STATUS: OK` 以外で B-5 へ進まない。`NEW_ASSUMPTION:` は assumptions.md に、`UNRESOLVED:` は残存未知として submission に転記する。`WARN: unreported change:` が出たら、その変更がスコープ内かを確認し、submission の「残存未知」に含めるか対処する。`WARN: reported but unchanged:` は報告と実態のずれなので、報告の該当箇所を割り引いて読み、submission の「残存未知」に記載する。
 
+- 評価計画のあるゴールでは、`STATUS: OK` の後に Opus が `bin/eval-run.ps1` で採点する。実装役の自己検証や実装役が作った run ファイルは根拠にしない(`references/evaluation.md` 3)。
 - 実装・設計上の主要判断は随時 `milestones/<n>-<名前>/decisions.md`(`templates/decisions.md` の形式)に追記する(要件由来とAgent仮説を区別する)。
 
 **B-4 エスカレーション(必要時のみ)**
@@ -84,6 +87,7 @@ state.md を読み直す。
 
 **B-6 Implementation Gate(ゲートFable・新規インスタンス)**
 前提確認: submission.md が存在し、検証証拠と残存未知リストが含まれること。
+評価計画のあるゴールでは、B-6 の前に `eval-run.ps1 -IncludeHoldout` で見せない確認項目を確かめ、run ファイルと holdout の結果(失敗も)を submission に載せる(`references/evaluation.md` 5)。
 共通契約に従い goal-frame.md + マイルストーン定義 + submission.md + assumptions.md の未検証仮定を渡し、判定観点で「このマイルストーンのゴールを満たし、残存未知が許容可能か」を判定させる。MVPでは、goal-frame.md の「運用で見る懸念」は利用者が許容した未知として扱い、確かめていないことを差し戻しの理由にしないと依頼文に書く。結果を `gate-decision.md` に保存し、`loop-log.ps1 -Who fable` で記録する。
 - PASS + **並行の子**(state.md に `parallel-base:` がある)→ 中間コミットも B-7 も行わず、`references/parallel.md` 3 の `-Pass` へ
 - PASS + **MVPの非Checkpointマイルストーン** → **中間クローズ**: grareco-input.md作成(gate-decision.md / decisions.md の要点)+グラレコ生成(失敗は非ブロック)+グラレコの送り先(下記 Learning 2b。あれば)→ 中間コミット → `loop-log.ps1 -SetMilestone "<次>" -SetGate impl-gate`。文脈メーターの通知「境界リセットの目安を超えている」が出ていれば `-Mark` も付けて**境界リセット**(境界(b))し、人間に `/clear` と「続けて」を頼んでターンを終える。出ていなければ**人間承認なしで次のB-1へ**。次が了承済みの並行の組なら、`-SetMilestone` の代わりに `references/parallel.md` 2。

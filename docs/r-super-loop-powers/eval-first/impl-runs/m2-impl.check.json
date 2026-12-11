@@ -1,0 +1,17 @@
+{
+    "label":  "m2-impl",
+    "at":  "2026-12-11T20:47:22.1815308+09:00",
+    "status":  "INCOMPLETE",
+    "milestone":  "2-eval-run",
+    "changedFiles":  [
+                         "skills-codex/r-super-loop-powers/templates/eval-plan.md",
+                         "skills/r-super-loop-powers/bin/eval-common.ps1",
+                         "skills/r-super-loop-powers/bin/resume-packet.ps1",
+                         "skills/r-super-loop-powers/references/evaluation.md",
+                         "skills/r-super-loop-powers/references/workflow-b.md",
+                         "skills/r-super-loop-powers/templates/eval-plan.md",
+                         "tests/resume-packet.tests.ps1",
+                         "skills/r-super-loop-powers/bin/eval-run.ps1",
+                         "tests/eval-run.tests.ps1"
+                     ]
+}
