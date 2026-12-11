@@ -1,0 +1,21 @@
+# call-log — eval-first
+
+2026-12-09 21:12 | codex-surveyor | goal-definition | A-0: create
+2026-12-09 21:15 | codex-scout | goal-definition | scout-1: docs/r-super-loop-powers/design.md の 1〜3 章を先に読み、goal-seed(docs/r-super-loop-powe
+2026-12-09 21:16 | fable | goal-definition | A-1a 開始: 材料の読込と整理
+2026-12-09 21:29 | fable | goal-definition | A-1a ラウンド2: 困っている場面の聞き取り
+2026-12-09 21:32 | fable | goal-definition | A-1a ラウンド3: 範囲の確認
+2026-12-09 21:36 | fable | goal-definition | A-1a ラウンド4: 仕組み自体の評価の物差し
+2026-12-09 21:46 | fable | goal-definition | A-1a ラウンド5: 仕組み自体の評価の測り方
+2026-12-09 21:47 | fable | goal-definition | A-1a ラウンド6: 開発タイプ
+2026-12-09 22:09 | fable | goal-definition | A-1b Goal Frame 作成
+2026-12-09 22:16 | fable | goal-definition | A-1b Goal Frame 確定(強度 MVP)
+2026-12-09 22:20 | fable | goal-definition | A-2 代理Fable 起動+問い1(Checkpoint 1 で見たいもの)
+2026-12-09 22:20 | codex-techpm | goal-definition | A-2 brainstorm-techpm-1 起動(HOW 12問)
+2026-12-09 22:39 | codex-techpm | goal-definition | A-2 brainstorm-techpm-1 回収(STATUS OK)
+2026-12-09 22:39 | fable | goal-definition | A-2 代理Fable 問い2〜6(案A選択・A4代替・BoN・CP配置・成績表)
+2026-12-09 22:43 | fable | goal-definition | A-3 代理Fable 問い7 設計承認(9-6 のみ ASK_HUMAN)
+2026-12-10 23:51 | fable | goal-definition | A-3 代理Fable(2) 再起動+問い7 設計承認 APPROVE
+2026-12-10 23:53 | codex-techpm | goal-definition | A-4 techpm-assessment 起動
+2026-12-11 00:07 | codex-techpm | goal-definition | A-4 techpm-assessment 回収(STATUS OK)
+2026-12-11 00:09 | fable | goal-definition | A-6 Goal Gate PASS

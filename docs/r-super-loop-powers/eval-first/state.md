@@ -1,0 +1,12 @@
+# state — eval-first
+- phase: goal-definition
+- 強度: MVP
+- milestone: -
+- 次のCheckpoint: -
+- 担当: opus-main
+- 次のゲート: goal-gate
+- 待ち: A-8 Goal Plan の承認
+- skill-dir: C:\Users\makyu\Desktop\project\r-super-loop-powers\skills\r-super-loop-powers
+- codex-env: C:\Users\makyu\Desktop\project\r-super-loop-powers\docs\r-super-loop-powers\eval-first\codex-env.json
+- codex-run: -
+- updated: 2026-12-11 00:09

@@ -1,0 +1,287 @@
+読み取り調査を完了しました。ファイル変更・テスト実行はしていません。以下の検証コマンドは実装後に実行するものです。`R/` は `docs/r-super-loop-powers/eval-first/ref-snapshot/` を示し、新設ファイルの実装先は本物の `skills/r-super-loop-powers/` です。
+
+**1. 評価計画の置き場所・作り手・工程**
+
+回答: **(a) `eval-plan.md` をゴール直下に置く方式**を採ります。A-2〜A-4 で Opus が作成し、技術PMが測定方法・環境・停止条件を具体化、代理Fableがユーザー観点を承認します。A-5 の提出物に添付し、A-6 で独立したゲートFableが確認、A-8 の承認対象へ含めます。新しいフェーズは増やしません。
+
+- `goal-frame.md`：WHAT、制約、承認基準、終了条件の正本。
+- `eval-plan.md`：各基準をどう測るか、準備、停止、人間確認の正本。
+- `tech-assessment.md`：実装方式の正本。検証コマンドは評価計画の check ID を参照し、別管理しません。
+- 実装依頼の `## VERIFICATION` は、その check ID に対応するコマンドを機械的に展開します。
+
+`eval-plan.md` は単一の JSON フェンスを機械処理の正本とし、`schemaVersion`、`assumptions`、`criteria`、`environment`、`stop`、`humanReview` を必須にします。説明文は ID を参照し、閾値やコマンドを重複記載しません。A-8 で承認された Goal Frame・評価計画・見本と合意記録を `agreement/<版>/` に保存し、以後の比較元を固定します。
+
+根拠: [R/references/workflow-a.md:27](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/r-super-loop-powers/eval-first/ref-snapshot/references/workflow-a.md:27) に実装アセスと検証コマンド、同ファイル 62 行以降に設計承認・Goal Gate・人間承認が既にあります。
+
+前提・リスク: 基準の意味を評価計画で変更してはいけません。測定方法の変更と要件変更を区別し、合意済みの人間確認項目を AI が後から削除できない運用にします。
+
+確信度: **高**。
+
+**2. 欠落の機械検査**
+
+回答: **検査本体を新設し、既存の入口から呼び出します。**
+
+- `bin/eval-common.ps1`：副作用のない `Read-EvalPlan`、`Test-EvalPlan`、証拠・停止条件の共通関数。
+- `bin/eval-plan.ps1 -GoalDir … -Stage plan|implementation -Milestone …`：検査用 CLI。
+- `loop-log.ps1`：実装・並行フェーズへの遷移前に検査。
+- `impl-check.ps1 -Prepare`：委譲前に再検査。既に実装フェーズだった場合の抜け道も塞ぎます。
+- `parallel.ps1` の `Invoke-Prepare`：作業ツリー作成前に対象両マイルストーンを検査。
+
+見出しの有無だけでは不足です。前提には根拠・確認日時・結果、基準には Goal Frame の基準 ID・担当・測定方法、環境には準備方法・疎通確認、停止条件には数値、人間確認には明示的な配列を要求します。空文字、雛形、未解決の必須項目、不明な ID、重複 ID を拒否します。人間確認なしは `[]` で明示します。
+
+`plan` 検査では準備予定を許容し、`implementation` 検査では対象作業に必要な環境の疎通証拠まで要求します。環境準備マイルストーン自身は、その準備に必要な道具が動くことを確認して開始します。
+
+根拠: [R/bin/loop-log.ps1:110](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/r-super-loop-powers/eval-first/ref-snapshot/bin/loop-log.ps1:110) は設計書の行を状態更新前に検査しています。[R/bin/parallel.ps1:187](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/r-super-loop-powers/eval-first/ref-snapshot/bin/parallel.ps1:187) に準備前検査のまとまりがあります。
+
+前提・リスク: `-SetPhase` だけを検査すると `-Set 'phase=…'` が抜け道になります。名前付き引数・`-Set`・`-Clear` を統合した更新後の状態で判定し、拒否時は記帳・印も書きません。新規ゴールは A-0 で `eval-contract: 1` を記録。旧ゴールは従来の人間受け入れを維持し、評価計画未整備のまま条件付き省略を使わせません。
+
+検証: `tests/eval-plan.tests.ps1`、既存の `loop-log`・`impl-check`・`parallel` テストへの入口拒否ケース追加。
+
+確信度: **高**。
+
+**3. 自分で確かめる環境の準備**
+
+回答: A-4 で環境と疎通確認方法を決め、**最初のマイルストーンで評価環境を準備・確認**します。既に揃っている場合も、その確認結果を成果にします。製品機能の実装は必要な環境の確認後です。
+
+画面のない基盤作業なら、対象 OS・ランタイム・対応バージョンの事実確認、構成ファイルの検査、ローカル実行、dry-run、生成物や終了コードの確認が中身になります。前提には「どの時点の何を根拠にしたか」と、再確認が必要になる条件を記録します。
+
+ハーネスに同梱するのは手順・型・汎用実行器までです。ブラウザやクラウド SDK を固定依存にはしません。`bin/eval-run.ps1` を新設し、準備確認と評価を実行、終了コード・時刻・実行環境・出力の所在を `eval-runs/` に保存します。
+
+配備、接続設定、認証情報の取得、外部送信などが必要な準備は、計画に必要な操作と理由を書いて人間へ渡します。許可前に試行せず、未実施を成功扱いしません。
+
+根拠: [R/references/workflow-b.md:30](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/r-super-loop-powers/eval-first/ref-snapshot/references/workflow-b.md:30) の検証時間制約と、[R/policy.md:51](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/r-super-loop-powers/eval-first/ref-snapshot/policy.md:51) の否定リスト。
+
+前提・リスク: 外部環境なしで判定できない基準は残ります。ローカル代替で証明できる範囲を明記し、それ以上を合格と推測しません。
+
+検証: `eval-run.tests.ps1` に、画面なしの CLI 題材、準備未完了、権限待ち、時間切れのケースを置きます。
+
+確信度: **高**。
+
+**4. 採点・伸びの鈍化・停止後の行き先**
+
+回答: 実装役は従来どおり自己検証します。**正式な採点は Opus が起動する `eval-run.ps1`** が B-3 後に行います。B-6 は同じ成果物の証拠を使い、内容が変わっていれば再実行します。
+
+既定の得点は「対象の自動確認項目の合格率 × 100」です。ただし必須項目は個別に全通過を要求し、平均点で失敗を相殺しません。連続値を使う場合だけ A-4 で正規化式・測定条件を決めます。好みや使い心地を推測で点数化しません。
+
+停止条件の既定は次です。
+
+- 必須の自動確認が全通過：改善反復を終了し、次の判定へ。
+- 最高得点の改善が **1 点未満の状態が 2 回連続**：停滞。
+- 同じマイルストーンで **3 回の実装・評価試行**に達した：打ち切り。
+- 評価の時間切れ・実行不能：未完了。点数の捏造や成功扱いをしない。
+
+比較は同一マイルストーン・同じ基準／測定条件の履歴だけです。別マイルストーンの点数は比較しません。得点・試行番号・基準のハッシュ・対象成果物の指紋を保存します。ラベル変更やセッション再開で試行数をリセットさせません。
+
+停滞時は停止記録を残して B-4 へ渡します。Fable が DECIDE / ASK_HUMAN を返し、方式の再検討が必要なら A-4 に戻します。再開には停止理由に対応した判断記録を必要とし、無断で閾値を下げません。
+
+根拠: [R/references/workflow-b.md:54](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/r-super-loop-powers/eval-first/ref-snapshot/references/workflow-b.md:54) の B-3 と、同ファイル 76 行以降の B-4。
+
+前提・リスク: 1 点・2 回・3 試行は MVP の技術的な既定です。非決定的な評価は測定条件も必要で、この値の実運用での有効性は未検証です。
+
+検証: 同点・微増・改善・悪化・途中失敗・再開を含む時系列を `eval-run.tests.ps1` で検査します。
+
+確信度: **中**。
+
+**5. 見せない確認項目・A4**
+
+回答: **同じ作業ツリー内で「実装役が読めない」を保証する場所はありません。** 現在の実装役にはゴール記録を読まない契約がありますが、OS による隔離ではありません。
+
+技術推奨は、完全な秘匿基盤を追加せず、軽い文脈分離にすることです。具体入力・期待結果を `evaluation/holdout/` に Opus が保存し、実装依頼には基準 ID と公開例だけを渡します。最後に Opus が同じ実行器で確認し、ゲートFableには入力・期待結果・実測結果・基準との対応を渡します。生コードを読ませる必要はありません。
+
+これは「具体例を依頼文へ先に入れない」対策です。アクセス不能な隠しテストとは呼びません。完全な秘匿を必須にするなら、別の権限境界と受け渡し方式が必要になり、今回の MVP に対して工数が大きくなります。
+
+根拠: [R/agents/builder.md:56](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/r-super-loop-powers/eval-first/ref-snapshot/agents/builder.md:56) の閲覧禁止と例外、[R/orchestrator-main.md:144](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/r-super-loop-powers/eval-first/ref-snapshot/orchestrator-main.md:144) のゲート入力制限。
+
+前提・リスク: 非閲覧の保証も、合わせ込み防止の効果保証もありません。追加例が不適切なら評価の質は上がりません。
+
+NEEDS_USER_VIEW: A4 は「完全に読めない場所」ではなく「具体例を実装依頼に渡さず、最後に別途確認する文脈分離」で受け入れられるか。
+
+確信度: **高**（隔離の限界）、**中**（代替策の効果）。
+
+**6. Checkpoint の条件付き省略**
+
+回答: `bin/acceptance-check.ps1` を新設し、**省略可否の判定と `ACCEPT` 記録の検査**を担当させます。B-6 の新規ゲートFableを独立した判定役として使い、さらに同じ役を増やす必要はありません。
+
+| 条件 | 判定材料 |
+|---|---|
+| 自動確認がすべて通る | 実装役の報告ではなく、`eval-run.ps1` が実行した必須 check 全件の結果 |
+| 最初の合意と差なし | A-8 の合意資料と実測証拠を比較した、新規ゲートFableの明示判定 |
+| 人間が見る点がない | 承認時の `humanReview` のうち対象 Checkpoint 分が空で、追加の要確認差分もない |
+| 取り消せない操作がない | 計画と実際の操作範囲を照合した保護対象操作の記録。未判定も省略不可 |
+
+B-6 の出力には単一の機械欄を追加します。`verdict`、`agreementDiff: none|present|unknown`、対象 Checkpoint、使用した証拠 ID、判定インスタンス ID を必須とします。凡例中の `PASS` を拾う検査は使いません。
+
+自動確認の証拠は、基準・環境・対象成果物の指紋と結びます。HEAD だけでは未コミット変更を検出できないため、変更ファイル・新規ファイルも含めます。判定後に変更された証拠は再利用不可です。並行実装では、合流後のベースで全体評価と Checkpoint 範囲の差分判定を行います。
+
+`acceptance-check.ps1 -Check` は `ROUTE: AUTO|HUMAN` と理由を返します。MVP・省略を許可した計画・4 条件成立なら `-RecordAuto` で `acceptance.md` を生成します。欠落・不明・不成立は HUMAN です。ただし自動検査が不合格なら既存 B-3/B-6 の修正を先行し、Fable PASS 前に受け入れを依頼しません。
+
+`acceptance.md` には、明示的な `ACCEPT`、`mode: human|conditional-auto`、範囲、合意版、評価証拠、独立判定、4 条件の結果、日時を記録します。人間の場合は回答原文への参照も必要です。高信頼と今回のゴールは `always-human` とし、自動記録を拒否します。
+
+B-7 は省略経路でも作成し、「AI が確認済み」と「人間が見る点」を分けます。自動記録後は待ちを置かず B-10 へ進み、事後報告に確定内容・確認結果・確定コミット・戻し方を残します。戻し方は履歴を壊さない取り消し方法を示します。
+
+**ゲート保護ルール 3 の `ACCEPT` 必須は維持**します。`loop-log.ps1` の確定フェーズ入口と B-10 で、対象範囲に対応する有効な受け入れ記録を検査します。生成方式の詳細を別ファイルへ置きます。
+
+後日問題は `follow-ups/<id>.md` に発見内容・関連 Checkpoint・受け入れ方式を記録します。`rb_task_create` など外部サービスへの作成は外部送信に該当します。確認前はローカル記録までにとどめ、許可後に issue ID を追記します。
+
+根拠: [R/references/workflow-b.md:85](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/r-super-loop-powers/eval-first/ref-snapshot/references/workflow-b.md:85) の B-6〜B-10、[R/orchestrator-main.md:126](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/r-super-loop-powers/eval-first/ref-snapshot/orchestrator-main.md:126) のゲート保護。[既知の並行判定の不足](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/superpowers/notes/2026-11-17-v0.13-review-notes.md:40) に凡例の誤検出があります。
+
+前提・リスク: 機械検査が保証するのは証拠の充足・対応・鮮度です。「差なし」の意味判断は独立Fableに残ります。
+
+検証: `acceptance-check.tests.ps1` で 4 条件の全 16 組、高信頼、今回の常時人間受け入れ、古い証拠、別範囲の ACCEPT、凡例だけの PASS を検査します。
+
+確信度: **中**。
+
+**7. 見本の必須化**
+
+回答: **ヒアリング中に早い見本を出し、A-4 末を最終確認期限**にします。ヒアリング時点で形が定まらなければ A-2〜A-4 で補います。マイルストーン開始まで先延ばししません。
+
+評価計画の `mock` に `required|not-applicable`、対象、成果物パスと指紋、確認した利用者回答への参照を記録します。該当時はファイルの存在だけでなく、人間の確認記録を実装開始条件にします。対象外は理由を必須にし、A-6 で妥当性を確認します。実装で合意済みの形を変えるなら、その部分を再確認します。
+
+画面以外にも CLI 出力、レポート、AI 出力例は見本の対象です。このハーネス自身も評価パッケージ・事後報告の形があるため、今回の実装前に短い見本を提示します。
+
+根拠: [R/references/hearing.md:52](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/r-super-loop-powers/eval-first/ref-snapshot/references/hearing.md:52) に Haiku による `hearing/` のモック作成が既にあります。
+
+前提・リスク: 対象外理由の存在は機械で検査できますが、その妥当性はゲート判断です。見本を承認済みの実装方式として扱わない規則も維持します。
+
+検証: `eval-plan.tests.ps1` に、未確認・確認済み・成果物変更・理由なし対象外・理由付き対象外を追加します。
+
+確信度: **高**。
+
+**8. Best of N**
+
+回答: MVP の採用方式は **既存の Haiku による見本生成＋作り方の指示差、N=2** です。点数化困難な選択が残る場合に限って使います。両案の共通要件と、変える軸を Opus が先に固定します。
+
+- 保存先：`hearing/bon-<id>/a/`、`b/`。各依頼は自分のフォルダだけに書かせます。
+- 比較：同じ入力・表示幅で見られるローカル `compare.html`。差分、向く用途、未検証事項を短く添えます。
+- 記録：`manifest.json` に依頼文、モデル指定、変える条件、開始・終了時刻、成果物の指紋、選択と回答参照。
+- 後始末：不採用案を明示して小さな成果物を保存。自動削除・上書きは行いません。
+- 費用：実測の使用量が得られる場合だけ記録。得られなければ不明。親の文脈トークン数から費用を推定しません。
+
+`parallel.ps1` は流用しません。候補選択にはブランチの合流が不要で、既存機能はコミット・合流・人間による別セッション起動まで伴います。
+
+見本は `impl-check` の対象にしません。現行の実装役はゴール記録を書けず、`impl-check` も記録だけの変更を実装成果として認めません。人間が選んだ案を正式実装に反映する段階で、通常の B-2/B-3 を通します。
+
+受け入れ題材は **同じ事実を載せた評価パッケージの見本 2 案**です。A は表中心、B は確認行動中心の構成にし、比較・選択まで 10 分以内に収めます。生成が長引いたら追加案を作らず停止します。
+
+根拠: [R/references/parallel.md:16](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/r-super-loop-powers/eval-first/ref-snapshot/references/parallel.md:16) の準備・合流方式、[tests/impl-check.tests.ps1:91](C:/Users/makyu/Desktop/project/r-super-loop-powers/tests/impl-check.tests.ps1:91) の記録だけの変更に対する拒否。
+
+前提・リスク: 「違いが選択に役立つか」は人間が判断します。生成方式を変えた記録だけでは A3 の検証完了になりません。
+
+検証: `best-of-n.tests.ps1` で 2 案・条件差・パス・比較先・選択記録を検査し、実際の比較と選択を Checkpoint 2 で行います。
+
+確信度: **高**（構成）、**中**（時間と有用性）。
+
+**9. 成績表**
+
+回答: `bin/loop-metrics.ps1 -GoalDir … -Format markdown|json` を新設し、標準出力へ集計します。各値には出典、観測範囲、分子・分母、取得不能理由を付けます。提案する数字は次です。
+
+| 物差し | 数字 | 主な記録 |
+|---|---|---|
+| 最初の認知合わせ | 聞き取り往復数 | hearing-log |
+| 同上 | 聞き取り開始から初回合意までの壁時計時間 | call-log／合意イベント |
+| 同上 | 初回合意後の合意改訂件数 | agreement の履歴 |
+| 自律の効率・確実さ | 実装の初回機械検査合格率 | impl-runs の検査結果 |
+| 同上 | B-6 の REVISE／REPLAN 回数 | ゲート判定履歴 |
+| 同上 | 人間へのエスカレーションなしで通過したマイルストーン率 | B-4／ゲート履歴 |
+| レビュー依頼 | 人間に依頼した確認項目数 | human-report の機械欄 |
+| 同上 | レビュー依頼から回答までの待ち時間 | 待ち開始・解消イベント |
+| 同上 | 人間が発見した「AI が先に確認できた点」の件数 | acceptance／follow-ups |
+| 同上 | 応答検査の BLOCK 件数 | hook-log |
+| 全体の効率・精度 | ゴールの経過時間と人間待ち時間 | 状態遷移イベント |
+| 同上 | 役割別の呼び出し数 | call-log |
+| 同上 | 受け入れ後に記録された問題件数、省略経路別の内訳 | follow-ups／acceptance |
+| 同上 | Best of N の不採用案に使った時間・取得できた使用量 | manifest |
+
+不足する記録は **Checkpoint 1 の実装から**取り始めます。
+
+- `loop-log.ps1`：状態変更・待ち開始／解消を `events/<一意ID>.json` に保存。従来の call-log 形式は維持。
+- `impl-check -SaveReport`：実際の判定結果を `<label>.check.json` に保存。
+- ゲート：最終ファイルに加え、各試行を履歴として保存。
+- 受け入れ：確認項目 ID、発見点の分類、利用者回答への参照を保存。
+
+イベントは同一ファイルへの並行追記を避け、一意 ID で重複排除します。`state.md.updated` は現在値なので、過去の待ち時間の根拠には使いません。
+
+このゴール自身から出せます。読んだ時点で、ヒアリング記録は 8 ラウンド、call-log は 12 行、BLOCK は 2 件、最大文脈は 162,303 トークンです。21:16 の聞き取り開始から 22:16 の Goal Frame 確定までは約 60 分です。実装・受け入れの未到達項目は今は取得不能とし、M1 以降の実記録で埋めます。
+
+根拠: [R/bin/loop-log.ps1:108](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/r-super-loop-powers/eval-first/ref-snapshot/bin/loop-log.ps1:108) の時刻・記帳、[R/references/workflow-b.md:113](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/r-super-loop-powers/eval-first/ref-snapshot/references/workflow-b.md:113) の既存観測項目、[実際の call-log](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/r-super-loop-powers/eval-first/call-log.md:3)。
+
+前提・リスク: 分母ゼロや記録なしを「問題ゼロ」にしません。BLOCK は全応答の代理指標で、レビュー依頼の明確さそのものを証明しません。件数だけで品質改善を断定しません。
+
+検証: `loop-metrics.tests.ps1`。実記録でのコマンドは `powershell -NoProfile -ExecutionPolicy Bypass -File skills\r-super-loop-powers\bin\loop-metrics.ps1 -GoalDir docs\r-super-loop-powers\eval-first -Format markdown`。
+
+確信度: **高**（取得可能性）、**中**（物差しとしての妥当性）。
+
+**10. SKILL.md の残り 48 バイト**
+
+回答: 写しで **LF 換算 24,528 バイト、上限 24,576、残り 48** を確認しました。次の順で容量を確保します。
+
+1. frontmatter の長い `description` を、起動条件と責務の短い説明へ縮約。役割の詳細は本文と policy に残します。
+2. フック説明の詳細を `references/human-message-check.md` へ移し、本体には参照と書き直し規則を残します。
+3. 新手順は `references/evaluation.md`、見本・候補比較は `references/examples.md` に置き、workflow-a/b から必要時に読みます。
+4. 本体には評価計画の所在、契約の参照、ACCEPT 記録方式への参照だけを追加します。
+
+description の縮約だけのメモリ内試算では **24,009 バイト、空き 567 バイト**でした。これは変更後ファイルの実測ではありません。
+
+根拠: [tests/skill-layout.tests.ps1:18](C:/Users/makyu/Desktop/project/r-super-loop-powers/tests/skill-layout.tests.ps1:18) の LF 正規化による容量検査と、同ファイル 21 行以降の必須配置検査。
+
+前提・リスク: 24 KB の上限、必須見出し、ゲート保護は維持します。容量確保を理由に保護規則を消しません。
+
+検証: `powershell -NoProfile -ExecutionPolicy Bypass -File tests\skill-layout.tests.ps1`。
+
+確信度: **高**。
+
+**11. マイルストーンと Checkpoint**
+
+回答: 3 つの Checkpoint 案は技術的に妥当です。記録形式を最初に決めて、成績表が後段で過去の状態を推測しなくて済む順にします。
+
+| マイルストーン | 成果 | Checkpoint |
+|---|---|---|
+| M1 | 評価計画の型・入口検査・評価環境の疎通・記録形式を整える | — |
+| M2 | 独立した自動確認の実行・採点・停止・B-4 への引き渡し | — |
+| M3 | 条件付き省略・ACCEPT 検査・評価パッケージ分離・事後報告 | **CP1** |
+| M4 | 見本の必須化・対象外理由検査・Best of N の生成と比較 | **CP2** |
+| M5 | 実記録の成績表・通し確認・承認基準との照合 | **CP3・最終** |
+
+今回自身の評価計画と報告の見本は、M1 より前の A-4 で用意します。M4 は将来の全ゴールに対する強制を実装する区切りです。
+
+この分割では並行候補はありません。M1→M2→M3 は依存し、M4 と M5 は異なる Checkpoint です。記録・手順の接続変更もあり、既存の「同じ Checkpoint・ファイルとインターフェース非重複」の条件を満たしません。
+
+根拠: [R/policy.md:37](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/r-super-loop-powers/eval-first/ref-snapshot/policy.md:37) の粒度と並行条件、[R/references/workflow-a.md:75](C:/Users/makyu/Desktop/project/r-super-loop-powers/docs/r-super-loop-powers/eval-first/ref-snapshot/references/workflow-a.md:75) の配置規則。
+
+前提・リスク: CP1 で A1 の数字案と A4 の扱い、CP2 で A3 を確認します。今回の各 Checkpoint は人間が受け入れ、新機能の省略経路はテスト用データで検証します。
+
+確信度: **高**。
+
+**12. テスト方針**
+
+回答: 既存と同じ **PowerShell 5.1・`Check` 関数・終了コード・`ALL PASS`** の形式を使います。実モデルや外部サービスを呼ばず、小さいローカル実行器と一時的な題材で契約を検査します。
+
+- `eval-plan.tests.ps1`：5 要素の欠落、空欄・雛形、不明 ID、人間確認の明示、前提根拠、準備済み証拠、見本の確認／対象外理由。
+- `eval-run.tests.ps1`：本当にコマンドを起動した結果、失敗・時間切れ・未実行、必須項目の失敗を平均で相殺しないこと、成果物変更による証拠失効、停滞と再開。
+- `acceptance-check.tests.ps1`：4 条件の全組合せ、高信頼、always-human、範囲違い・古い証拠・未判定・凡例の誤認、ACCEPT なしの確定拒否。
+- `best-of-n.tests.ps1`：2 案以上、条件差、成果物と比較先の存在、選択記録、不採用案の保持。
+- `loop-metrics.tests.ps1`：既知の件数・時間、分母ゼロ、記録不足、未解消の待ち、重複イベント、並行ログ、旧形式の部分集計。
+- `eval-flow.tests.ps1`：評価計画なしの開始拒否から、評価・ゲート証拠・AUTO/HUMAN 分岐・確定前検査までを接続して確認。
+- 既存テスト：`loop-log` の汎用 `-Set` 経由、`impl-check -Prepare`、並行準備／合流、再開パケットでの停止条件と参照先の保持を追加検査。
+
+`resume-packet.ps1` は評価計画の参照・合意版・停止状態・人間確認項目を保持するよう拡張します。再開で停止条件が消える経路を試験します。
+
+新テンプレートは既存の同期対象です。`scripts/sync-templates.ps1` は全 Markdown を同期するため、その仕組みを維持します。ロール憲章を変更した場合も、生成領域だけを同期します。
+
+根拠: [tests/loop-log.tests.ps1:10](C:/Users/makyu/Desktop/project/r-super-loop-powers/tests/loop-log.tests.ps1:10) の試験形式、[tests/resume-packet.tests.ps1:96](C:/Users/makyu/Desktop/project/r-super-loop-powers/tests/resume-packet.tests.ps1:96) の制約保持検査、[scripts/sync-templates.ps1:43](C:/Users/makyu/Desktop/project/r-super-loop-powers/scripts/sync-templates.ps1:43) の全ファイル一致検査。
+
+実装後の全テスト実行コマンド:
+
+```powershell
+Get-ChildItem -LiteralPath tests -Filter '*.tests.ps1' | Sort-Object Name | ForEach-Object {
+    $evalTest = $_.FullName
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $evalTest | Select-String 'FAIL|ALL PASS'
+    if ($LASTEXITCODE -ne 0) { throw $evalTest }
+}
+```
+
+同期の検証は `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\sync-templates.ps1 -Mode Verify` と `scripts\sync-roles.ps1 -Mode Verify` で行います。
+
+前提・リスク: 自動テストは人間の選択や実際の確認負担を証明しません。CP1 の評価計画の確認、CP2 の実際の 2 案比較、CP3 のこのゴールの記録による集計を別途残します。各確認の所要時間も実測し、10 分以内という条件を確認します。
+
+確信度: **高**。

@@ -1,0 +1,14 @@
+{
+    "envSchema":  2,
+    "kind":  "node",
+    "version":  "0.172.0",
+    "model":  "gpt-6.1-sol",
+    "auth":  "file:C:\\Users\\makyu\\.codex\\auth.json",
+    "codexHome":  "C:\\Users\\makyu\\.codex",
+    "skillDir":  "C:\\Users\\makyu\\Desktop\\project\\r-super-loop-powers\\skills\\r-super-loop-powers",
+    "binDir":  "C:\\Users\\makyu\\Desktop\\project\\r-super-loop-powers\\skills\\r-super-loop-powers\\bin",
+    "schemaDir":  "C:\\Users\\makyu\\Desktop\\project\\r-super-loop-powers\\skills\\r-super-loop-powers\\schemas",
+    "resolvedAt":  "2026-12-09T21:05:39",
+    "node":  "C:\\Users\\makyu\\AppData\\Local\\mise\\installs\\node\\25.6.1\\node.exe",
+    "js":  "C:\\Users\\makyu\\AppData\\Local\\mise\\installs\\node\\25.6.1\\node_modules\\@openai\\codex\\bin\\codex.js"
+}
