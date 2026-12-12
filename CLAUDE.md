@@ -4,7 +4,7 @@
 
 hooks/ と skills/r-super-loop-powers/bin/ の .ps1 は、Windows(Windows PowerShell 5.1)と macOS(PowerShell 7)の両方で動かす。CI(.github/workflows/tests.yml)は両方の OS で tests/ を流す。
 
-- OS 判定は `[System.Environment]::OSVersion.Platform -ne 'Win32NT'` を使う。`$IsWindows` は 5.1 に無く、`Set-StrictMode` の下では止まる(テストファイルの中では `$IsWindows -eq $false` でよい)
+- OS 判定は `[System.Environment]::OSVersion.Platform -ne 'Win32NT'` を使う(テストも同じ)。`$IsWindows` は 5.1 に無く、`Set-StrictMode` の下では止まる。`codex-common.ps1` を dot-source するテストにも StrictMode が効く
 - Windows 専用のものは OS 判定の中に入れ、Mac 側の処理も書く:
   - `$env:SystemRoot` で powershell.exe の場所を得る → Mac では `(Get-Process -Id $PID).Path`
   - `taskkill` → `[System.Diagnostics.Process]::GetProcessById(n).Kill($true)`

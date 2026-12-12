@@ -18,6 +18,8 @@ jobs:
       - name: tests (Windows PowerShell 5.1)
         shell: powershell
         run: |
+          # a test's stderr must not abort the loop (NativeCommandError under the default 'Stop')
+          $ErrorActionPreference = 'Continue'
           $failed = @()
           foreach ($t in Get-ChildItem tests -Filter '*.tests.ps1') {
             $out = & powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $t.FullName 2>&1 | Out-String

@@ -38,7 +38,7 @@ Start-Sleep -Milliseconds 50
 [IO.File]::WriteAllText((Join-Path $mixDone 'state.md'), "- phase: **done**`n", $utf8)
 
 function New-Judge([string]$Name, [string]$Body, [string]$ShBody) {
-    if ($IsWindows -eq $false) {
+    if (([System.Environment]::OSVersion.Platform -ne 'Win32NT')) {
         # macOS/Linux: the same fake judge as a /bin/sh script.
         $p = Join-Path $t "$Name.sh"
         [IO.File]::WriteAllText($p, "#!/bin/sh`necho called > `"`$(dirname `"`$0`")/$Name.called`"`n$ShBody`n", [Text.Encoding]::ASCII)

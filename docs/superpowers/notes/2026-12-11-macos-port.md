@@ -55,7 +55,7 @@ Mac 対応が `main` に入ったあとは、Windows で開発するときも両
 
 ## 3. 書き方の規則(新しいコードにも当てはめる)
 
-OS 判定は **`[System.Environment]::OSVersion.Platform -ne 'Win32NT'`** を使う。`$IsWindows` は Windows PowerShell 5.1 に存在せず、`codex-common.ps1` の `Set-StrictMode -Version 1.0` の下では未定義の変数を読んだ時点で止まるため。テストファイル(StrictMode なし)では `$IsWindows -eq $false` でよい(5.1 では `$null -eq $false` が偽になり、Windows 側に倒れる)。
+OS 判定は **`[System.Environment]::OSVersion.Platform -ne 'Win32NT'`** を使う。`$IsWindows` は Windows PowerShell 5.1 に存在せず、`codex-common.ps1` の `Set-StrictMode -Version 1.0` の下では未定義の変数を読んだ時点で止まるため。**テストでも同じ書き方にする。** `codex-common.ps1` を dot-source するテスト(scout など)にも StrictMode が効くので、`$IsWindows` を使うと Windows PowerShell 5.1 で止まる(CI の windows ジョブで実際に落ちた)。
 
 | # | Windows の書き方 | Mac で起きること | 直し方 |
 |---|---|---|---|

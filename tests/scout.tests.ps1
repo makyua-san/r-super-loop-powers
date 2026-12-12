@@ -29,7 +29,7 @@ function Get-Kv([string]$Text, [string]$Key) {
 }
 $t = Join-Path ([IO.Path]::GetTempPath()) ('scout-' + [guid]::NewGuid().ToString('N'))
 # macOS/Linux: /usr/bin/false stands in for where.exe (any args, exits non-zero at once).
-$where = if ($IsWindows -eq $false) { '/usr/bin/false' } else { Join-Path $env:SystemRoot 'System32\where.exe' }
+$where = if (([System.Environment]::OSVersion.Platform -ne 'Win32NT')) { '/usr/bin/false' } else { Join-Path $env:SystemRoot 'System32\where.exe' }
 $stateLf = "# state — g1`n- phase: milestone-implementation`n- 強度: MVP`n- milestone: 1-one`n- 次のCheckpoint: 2-two`n- 担当: opus-main`n- 次のゲート: impl-gate`n- 待ち: -`n- skill-dir: C:\skill`n- codex-env: C:\env.json`n- codex-run: -`n- updated: 2026-10-10 10:00`n"
 
 # A goal dir with state.md, call-log.md and a where.exe-backed codex-env.json.
