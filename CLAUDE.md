@@ -11,6 +11,7 @@ hooks/ と skills/r-super-loop-powers/bin/ の .ps1 は、Windows(Windows PowerS
   - WMI(`Invoke-CimMethod Win32_Process`)・`-WindowStyle` → `perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV'`
   - `where.exe`・`LOCALAPPDATA`・`ComSpec`・`.cmd` → Windows のときだけ。`USERPROFILE` が無ければ `$HOME`
 - パスを文字列で作る・比べるときは `\` を決め打ちしない。比べるなら両側を `/` にそろえる。`Join-Path` に渡すだけなら `\` でもよい(pwsh が直す)
+- 日本語(非 ASCII)を含む .ps1 は **UTF-8 BOM 付き**で保存する。Windows PowerShell 5.1 は BOM の無いスクリプトを OS の文字コードで読み、英語ロケール(CP1252)では日本語のバイトが引用符に化けて壊れる(日本語ロケールでは偶然動くので手元では気づかない)。BOM なしのファイル(codex-common.ps1 など)は ASCII だけにする
 - テストの代役(偽の codex・判定役など)を足すときは Mac 版も用意する(`where.exe` → `/usr/bin/false`、`.cmd` → `/bin/sh`)
 - 点検: `pwsh -NoProfile -File scripts/check-macos.ps1`(Mac)。調べて無害だった行には `# mac-ok: <理由>` を付ける
 

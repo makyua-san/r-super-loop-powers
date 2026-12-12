@@ -71,6 +71,7 @@ OS 判定は **`[System.Environment]::OSVersion.Platform -ne 'Win32NT'`** を使
 - **codex の実体**: Mac の codex は拡張子なし。preflight の `Resolve-Invocation` は、非 Windows で `.js` 以外なら `kind = exe` として直接起動する(Windows の `.cmd` シムで複数行の引数が壊れる問題は Mac には無い)
 - **PowerShell 7 のエラー表示**: 既定の ConciseView は ANSI 色を付け、長いメッセージを `…` で切る。子プロセスの stderr を `REASON:` として中継すると、`(re-run codex-preflight.ps1)` などの肝心な部分が消える。`codex-common.ps1` で PS7 のときだけ `$global:ErrorView = 'NormalView'` と `$PSStyle.OutputRendering = 'PlainText'` にしている
 - **手順書のコマンド**: Opus は Mac では Bash ツールで実行する。PowerShell の行継続(行末の `` ` ``)は bash ではコマンド置換になって壊れる。`policy.md` 末尾の「実行環境(macOS / Linux)」で「1 行にまとめる」と指示している。`SKILL.md` は 24KB の上限(skill-layout テスト)まで残り 48 バイトしかないので、ここには書けない
+- **文字コード(Windows 側)**: 日本語を含む .ps1 は UTF-8 BOM 付きにする。Windows PowerShell 5.1 は BOM の無いスクリプトを OS の文字コードで読む。CI の英語ロケール(CP1252)では日本語の UTF-8 のバイトが曲がった引用符(“ ”)に化け、PowerShell がそれを文字列の区切りとして読むので壊れる。日本語版 Windows(CP932)では偶然動くので手元では気づかない。`scripts/sync-templates.ps1` がこれで CI の windows ジョブで落ちた(BOM を付けて解決)
 - **git のフック**: Mac では実行権限が無いフックを git は無視する(テストの pre-commit は `chmod +x` が要る)
 
 ## 4. 変更一覧
@@ -109,7 +110,7 @@ OS 判定は **`[System.Environment]::OSVersion.Platform -ne 'Win32NT'`** を使
 
 ## 6. 未確認・既知の限界
 
-- **Windows 実機での手動確認は未実施**(CI の `windows` ジョブ = Windows PowerShell 5.1 でテストは流す)。`codex-preflight.ps1` は `where.exe` などを `if` で囲み直したので、Windows で一度 preflight を実物で流す
+- **Windows 実機での手動確認は未実施**(CI の `windows` ジョブ = Windows PowerShell 5.1・英語ロケールでテストは通る)。`codex-preflight.ps1` は `where.exe` などを `if` で囲み直したので、Windows で一度 preflight を実物で流す
 - **ゴールループの通し実行(README の E2E チェックリスト)は未実施**
 - シンボリックリンク経由で開いたプロジェクト: `resume-inject` の cwd 比較は実パスに解決しない。セッションの cwd と印の `cwd:` が別の形(片方だけリンク経由)だと注入されない。通常は両方とも Claude Code の cwd から作られるので一致する
 - `hook-common.ps1` には PS7 のエラー表示の設定を入れていない(フックは JSON を返すだけで、エラー文を中継しないため)
