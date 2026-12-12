@@ -6,6 +6,10 @@
 
 Set-StrictMode -Version 1.0
 
+# PowerShell 7 (macOS/Linux): plain, untruncated error text when a child's stderr is
+# captured and relayed (ConciseView adds ANSI colour and cuts long messages with '…').
+if ($PSVersionTable.PSVersion.Major -ge 7) { $global:ErrorView = 'NormalView'; $PSStyle.OutputRendering = 'PlainText' }
+
 function Write-Kv([string]$Key, $Value) { Write-Output ("{0}: {1}" -f $Key, $Value) }
 
 # Start-Process in Windows PowerShell 5.1 joins -ArgumentList with spaces and does
@@ -79,6 +83,11 @@ function Test-PidAlive([int]$ProcessId) {
 # codex spawns grandchildren; /T kills the tree.
 function Stop-ProcessTree([int]$ProcessId) {
     if ($ProcessId -le 0) { return }
+    if ([System.Environment]::OSVersion.Platform -ne 'Win32NT') {
+        # macOS/Linux: .NET kills the whole tree (children found by parent pid).
+        try { [System.Diagnostics.Process]::GetProcessById($ProcessId).Kill($true) } catch { }
+        return
+    }
     try { & taskkill.exe /PID $ProcessId /T /F 2>&1 | Out-Null } catch { }
 }
 

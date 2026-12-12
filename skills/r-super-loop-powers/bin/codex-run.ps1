@@ -397,7 +397,7 @@ $job = [ordered]@{
 }
 Write-TextFile $jobFile ($job | ConvertTo-Json -Depth 4)
 
-$hostExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$hostExe = if ([System.Environment]::OSVersion.Platform -ne 'Win32NT') { (Get-Process -Id $PID).Path } else { Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe' }
 if (-not (Test-Path -LiteralPath $hostExe)) {
     $gcHost = Get-Command powershell -ErrorAction SilentlyContinue
     if (-not $gcHost) { $gcHost = Get-Command pwsh -ErrorAction SilentlyContinue }
@@ -416,6 +416,16 @@ $workerArgLine = ConvertTo-ArgLine @(
 # Start-Process is the fallback when WMI is unavailable.
 $workerPid = 0
 $spawn = 'wmi'
+if ([System.Environment]::OSVersion.Platform -ne 'Win32NT') {
+    # macOS/Linux: no WMI. perl setsid() puts the worker in its own session so a
+    # process-group kill at a turn boundary does not take it along; exec keeps the pid.
+    $spawn = 'setsid'
+    $setsidLine = ConvertTo-ArgLine @('-MPOSIX', '-e', 'POSIX::setsid(); exec @ARGV or die $!', $hostExe)
+    $w = Start-Process -FilePath '/usr/bin/perl' -ArgumentList ($setsidLine + ' ' + $workerArgLine) `
+        -WorkingDirectory $RunDir -RedirectStandardInput '/dev/null' `
+        -RedirectStandardOutput (Join-Path $RunDir 'worker-host.out') -RedirectStandardError (Join-Path $RunDir 'worker-host.err') -PassThru
+    $workerPid = $w.Id
+} else {
 try {
     $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{
         CommandLine      = ('"{0}" {1}' -f $hostExe, $workerArgLine)
@@ -425,8 +435,10 @@ try {
 } catch { }
 if ($workerPid -le 0) {
     $spawn = 'start-process'
+    # mac-ok: Windows branch only (macOS/Linux took the setsid branch above)
     $w = Start-Process -FilePath $hostExe -ArgumentList $workerArgLine -WindowStyle Hidden -PassThru
     $workerPid = $w.Id
+}
 }
 Write-TextFile $pidFile ([string]$workerPid)
 
@@ -463,5 +475,5 @@ Write-Kv 'SANDBOX' $Sandbox
 Write-Kv 'WEB' $(if ($webOn) { 'on' } else { 'off' })
 foreach ($w in $warnings) { Write-Kv 'WARN' $w }
 Write-Kv 'TIMEOUT_MIN' $TimeoutMinutes
-Write-Kv 'NEXT' ("powershell -NoProfile -File '{0}\codex-status.ps1' -RunDir '{1}' -Label '{2}' -WaitMinutes 9" -f $PSScriptRoot, $RunDir, $Label)
+Write-Kv 'NEXT' ("powershell -NoProfile -File '{0}' -RunDir '{1}' -Label '{2}' -WaitMinutes 9" -f (Join-Path $PSScriptRoot 'codex-status.ps1'), $RunDir, $Label)
 exit 0

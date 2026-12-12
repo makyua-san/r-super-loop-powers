@@ -96,7 +96,8 @@ function Invoke-Judge([string]$Prompt) {
         $p.StandardInput.Close()
     } catch { }   # the judge may exit without reading stdin; its output still decides
     if (-not $p.WaitForExit($JudgeTimeoutSec * 1000)) {
-        & taskkill /T /F /PID $p.Id 2>$null | Out-Null
+        if ([System.Environment]::OSVersion.Platform -ne 'Win32NT') { try { $p.Kill($true) } catch { } }
+        else { & taskkill /T /F /PID $p.Id 2>$null | Out-Null }
         throw "judge timed out after $JudgeTimeoutSec s"
     }
     $p.WaitForExit()
