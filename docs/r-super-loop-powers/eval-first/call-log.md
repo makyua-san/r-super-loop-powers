@@ -33,3 +33,5 @@
 2026-12-11 20:59 | fable | milestone-implementation | B-1 3-acceptance 開始確認
 2026-12-12 11:54 | sonnet-builder | milestone-implementation | B-2 m3-impl-2
 2026-12-12 12:16 | fable | milestone-implementation | B-6 3-acceptance PASS
+2026-12-12 12:48 | codex-surveyor | learning | CP:3-acceptance: update
+2026-12-12 12:50 | codex-grareco | learning | Learning CP1 グラレコ(STATUS OK)
