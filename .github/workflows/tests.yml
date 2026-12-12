@@ -1,0 +1,47 @@
+# Windows (Windows PowerShell 5.1) と macOS (PowerShell 7) の両方で tests/ を流す。
+# Windows で書いた変更が Mac を壊していないか(またはその逆)を PR の時点で見つけるため。
+# Mac 対応の規則: docs/superpowers/notes/2026-12-11-macos-port.md
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: tests (Windows PowerShell 5.1)
+        shell: powershell
+        run: |
+          $failed = @()
+          foreach ($t in Get-ChildItem tests -Filter '*.tests.ps1') {
+            $out = & powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $t.FullName 2>&1 | Out-String
+            $code = $LASTEXITCODE
+            $last = ($out.TrimEnd() -split "`n")[-1]
+            Write-Output ("{0}: exit={1} {2}" -f $t.Name, $code, $last)
+            if ($code -ne 0) {
+              $failed += $t.Name
+              Write-Output ($out -split "`n" | Select-String -Pattern '^FAIL' -Context 0,4 | Out-String)
+            }
+          }
+          if ($failed.Count -gt 0) { Write-Output ("FAILED: " + ($failed -join ', ')); exit 1 }
+          Write-Output 'ALL PASS'
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: powershell shim (hooks.json と手順書は `powershell` の名前で呼ぶ)
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          printf '#!/bin/sh\nexec pwsh "$@"\n' > "$HOME/.local/bin/powershell"
+          chmod +x "$HOME/.local/bin/powershell"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: check-macos (Windows-only code scan + tests)
+        run: pwsh -NoProfile -File scripts/check-macos.ps1 -SkipEnv

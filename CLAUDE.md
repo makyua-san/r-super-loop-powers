@@ -1,0 +1,17 @@
+# r-super-loop-powers の開発メモ
+
+## Windows と macOS の両対応(必ず守る)
+
+hooks/ と skills/r-super-loop-powers/bin/ の .ps1 は、Windows(Windows PowerShell 5.1)と macOS(PowerShell 7)の両方で動かす。CI(.github/workflows/tests.yml)は両方の OS で tests/ を流す。
+
+- OS 判定は `[System.Environment]::OSVersion.Platform -ne 'Win32NT'` を使う。`$IsWindows` は 5.1 に無く、`Set-StrictMode` の下では止まる(テストファイルの中では `$IsWindows -eq $false` でよい)
+- Windows 専用のものは OS 判定の中に入れ、Mac 側の処理も書く:
+  - `$env:SystemRoot` で powershell.exe の場所を得る → Mac では `(Get-Process -Id $PID).Path`
+  - `taskkill` → `[System.Diagnostics.Process]::GetProcessById(n).Kill($true)`
+  - WMI(`Invoke-CimMethod Win32_Process`)・`-WindowStyle` → `perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV'`
+  - `where.exe`・`LOCALAPPDATA`・`ComSpec`・`.cmd` → Windows のときだけ。`USERPROFILE` が無ければ `$HOME`
+- パスを文字列で作る・比べるときは `\` を決め打ちしない。比べるなら両側を `/` にそろえる。`Join-Path` に渡すだけなら `\` でもよい(pwsh が直す)
+- テストの代役(偽の codex・判定役など)を足すときは Mac 版も用意する(`where.exe` → `/usr/bin/false`、`.cmd` → `/bin/sh`)
+- 点検: `pwsh -NoProfile -File scripts/check-macos.ps1`(Mac)。調べて無害だった行には `# mac-ok: <理由>` を付ける
+
+詳細(理由・変更一覧・規則 R1〜R6): docs/superpowers/notes/2026-12-11-macos-port.md
