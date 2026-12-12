@@ -7,7 +7,7 @@
 Set-StrictMode -Version 1.0
 
 # PowerShell 7 (macOS/Linux): plain, untruncated error text when a child's stderr is
-# captured and relayed (ConciseView adds ANSI colour and cuts long messages with '…').
+# captured and relayed (ConciseView adds ANSI colour and cuts long messages with '...').
 if ($PSVersionTable.PSVersion.Major -ge 7) { $global:ErrorView = 'NormalView'; $PSStyle.OutputRendering = 'PlainText' }
 
 function Write-Kv([string]$Key, $Value) { Write-Output ("{0}: {1}" -f $Key, $Value) }

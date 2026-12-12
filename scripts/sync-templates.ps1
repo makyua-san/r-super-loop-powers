@@ -1,4 +1,4 @@
-<#
+﻿<#
   templates の同期・検証。
   原本: skills/r-super-loop-powers/templates
   複写先: skills-codex/r-super-loop-powers/templates

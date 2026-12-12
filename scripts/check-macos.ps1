@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 <#
   check-macos.ps1 -- macOS/Linux で動くかの点検(ハーネス更新のたびに実行する)
 
