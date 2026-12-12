@@ -62,6 +62,7 @@ try {
     $gc = Get-Command codex -ErrorAction SilentlyContinue
     if ($gc) { Add-Candidate $gc.Source }
 } catch { }
+if ([System.Environment]::OSVersion.Platform -eq 'Win32NT') {   # where.exe / LOCALAPPDATA are Windows-only
 try { foreach ($line in (& where.exe codex 2>$null)) { Add-Candidate $line } } catch { }
 # Native installer layout.
 try {
@@ -72,10 +73,13 @@ try {
         }
     }
 } catch { }
+}
 
 function Resolve-Invocation([string]$Path) {
     $ext = [System.IO.Path]::GetExtension($Path).ToLowerInvariant()
     if ($ext -eq '.exe') { return @{ kind = 'exe'; exe = $Path } }
+    # macOS/Linux: a native binary or a shebang script is run directly (no .cmd shim problem).
+    if ([System.Environment]::OSVersion.Platform -ne 'Win32NT' -and $ext -ne '.js') { return @{ kind = 'exe'; exe = $Path } }
 
     # .js, or a shim (.cmd/.bat/.ps1/extensionless) sitting next to the package.
     $js = $null
@@ -155,7 +159,7 @@ if ($script:Reasons.Count -gt 0) { Exit-Preflight }
 # --- 4. auth ------------------------------------------------------------------
 # Multi-signal on purpose: a file-only check false-negatives for env-auth users.
 $codexHome = $env:CODEX_HOME
-if (-not $codexHome) { $codexHome = Join-Path $env:USERPROFILE '.codex' }
+if (-not $codexHome) { $codexHome = Join-Path $(if ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME }) '.codex' }
 $authFile = Join-Path $codexHome 'auth.json'
 $auth = 'MISSING'
 if ($env:CODEX_API_KEY) { $auth = 'env:CODEX_API_KEY' }

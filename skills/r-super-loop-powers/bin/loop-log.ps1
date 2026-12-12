@@ -164,7 +164,7 @@ if ($Who) {
 # 3. marker -- only after a dry build proves the packet can be made from these files.
 if ($Mark) {
     $packet = Join-Path $PSScriptRoot 'resume-packet.ps1'
-    $hostExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $hostExe = if ([System.Environment]::OSVersion.Platform -ne 'Win32NT') { (Get-Process -Id $PID).Path } else { Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe' }
     if (-not (Test-Path -LiteralPath $hostExe)) { $hostExe = 'powershell' }
     # Build the injectable form too, so the hook's size warning shows up here, at mark time.
     $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('rslp-mark-' + [guid]::NewGuid().ToString('N') + '.md')

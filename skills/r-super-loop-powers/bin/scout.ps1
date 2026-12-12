@@ -52,7 +52,7 @@ function Stop-Failed([string]$Status, [string]$Reason, [string]$Next) {
     exit 1
 }
 function Invoke-Ps([string]$Script, [string[]]$ScriptArgs) {
-    $hostExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $hostExe = if ([System.Environment]::OSVersion.Platform -ne 'Win32NT') { (Get-Process -Id $PID).Path } else { Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe' }
     if (-not (Test-Path -LiteralPath $hostExe)) { $hostExe = 'powershell' }
     # In PowerShell 5.1 a native command's stderr under 2>&1 becomes a NativeCommandError,
     # which 'Stop' turns into a terminating error: the child's throw (stale codex-env.json,
@@ -257,7 +257,7 @@ if ($Effort) { $runArgs += @('-Effort', $Effort) }
 if ($Web) { $runArgs += '-Web' }
 # Contract item 1 confines codex to the working directory. The goal documents normally
 # live inside it (docs/r-super-loop-powers/<goal>/); when they do not, add them.
-$inside = ($GoalDir.TrimEnd('\') + '\').StartsWith($WorkDir.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)
+$inside = (($GoalDir -replace '\\', '/').TrimEnd('/') + '/').StartsWith(($WorkDir -replace '\\', '/').TrimEnd('/') + '/', [StringComparison]::OrdinalIgnoreCase)
 if (-not $inside) { $runArgs += @('-AddDir', $GoalDir) }
 $rr = Invoke-Ps $runScript $runArgs
 if ($rr.Code -ne 0 -or (Get-KvValue $rr.Out 'RUN') -ne 'STARTED') {

@@ -70,7 +70,7 @@ function Join-Lines([string]$Text) { return (@($Text -split "`r?`n" | Where-Obje
 # loop-log.ps1 as a child process (same launch as loop-log.ps1 uses for resume-packet.ps1).
 function Invoke-LoopLog([string[]]$LogArgs) {
     $logScript = Join-Path $PSScriptRoot 'loop-log.ps1'
-    $hostExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $hostExe = if ([System.Environment]::OSVersion.Platform -ne 'Win32NT') { (Get-Process -Id $PID).Path } else { Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe' }
     if (-not (Test-Path -LiteralPath $hostExe)) { $hostExe = 'powershell' }
     $old = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
@@ -93,10 +93,26 @@ function Get-Field([string]$Text, [string]$Key) {
     return ''
 }
 
-# git hands back "/" paths; the ledger, state.md and stdout use "\".
-function ConvertTo-WinPath([string]$Path) { return $Path.Replace('/', '\') }
+# git hands back "/" paths; the ledger, state.md and stdout use "\" on Windows.
+# On macOS/Linux paths stay "/" and symlinked prefixes (/var -> /private/var) are
+# resolved, so a temp-dir GoalDir still matches git's --show-toplevel.
+$script:RslpNonWin = [System.Environment]::OSVersion.Platform -ne 'Win32NT'
+$script:Sep = if ($script:RslpNonWin) { '/' } else { '\' }
+function Resolve-RealPath([string]$Path) {
+    if (-not $script:RslpNonWin -or -not $Path) { return $Path }
+    $p = $Path.Replace('\', '/')
+    if (Test-Path -LiteralPath $p) {
+        $r = (& /bin/realpath $p 2>$null | Select-Object -First 1)
+        if ($r) { return [string]$r }
+    }
+    return $p
+}
+function ConvertTo-WinPath([string]$Path) {
+    if ($script:RslpNonWin) { return (Resolve-RealPath $Path) }
+    return $Path.Replace('/', '\')
+}
 # Comparison key: separators, a trailing separator and case do not matter.
-function Get-PathKey([string]$Path) { return $Path.Replace('/', '\').TrimEnd('\').ToLowerInvariant() }
+function Get-PathKey([string]$Path) { return (ConvertTo-WinPath $Path).TrimEnd($script:Sep).ToLowerInvariant() }
 
 function Read-JsonFile([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
@@ -114,8 +130,8 @@ function Get-Ledger([string]$GoalDir) {
     if ($cdR.Code -ne 0) { Stop-Failed ('git common dir not found: ' + (Join-Lines $cdR.Out)) '' }
     $topKey = Get-PathKey $top
     $goalKey = Get-PathKey $GoalDir
-    if ($goalKey -ne $topKey -and -not $goalKey.StartsWith($topKey + '\')) { Stop-Failed "GoalDir is not inside the work tree $top" '' }
-    $goalRel = $GoalDir.Replace('/', '\').TrimEnd('\').Substring($topKey.Length).TrimStart('\').Replace('\', '/')
+    if ($goalKey -ne $topKey -and -not $goalKey.StartsWith($topKey + $script:Sep)) { Stop-Failed "GoalDir is not inside the work tree $top" '' }
+    $goalRel = (ConvertTo-WinPath $GoalDir).TrimEnd($script:Sep).Substring($topKey.Length).TrimStart($script:Sep).Replace('\', '/')
     $dir = Join-Path (ConvertTo-WinPath $cdR.Std) ('rslp-parallel\' + (Split-Path -Leaf $GoalDir))
 
     $group = Read-JsonFile (Join-Path $dir 'group.json')
@@ -225,7 +241,7 @@ function Invoke-Prepare {
     if ($WorktreeRoot) {
         $wtRoot = $WorktreeRoot
         if (-not [IO.Path]::IsPathRooted($wtRoot)) { $wtRoot = Join-Path (Get-Location).Path $wtRoot }
-        $wtRoot = [IO.Path]::GetFullPath($wtRoot).TrimEnd('\')
+        $wtRoot = [IO.Path]::GetFullPath($wtRoot).TrimEnd('\', '/')
     } else {
         $wtRoot = Join-Path (Split-Path -Parent $top) ((Split-Path -Leaf $top) + '.rslp')
     }
