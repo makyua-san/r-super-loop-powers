@@ -126,14 +126,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\bin\loop-log.ps
 - `-SetPhase` / `-SetIntensity`(強度)/ `-SetMilestone` / `-SetCheckpoint`(次のCheckpoint)/ `-SetOwner`(担当)/ `-SetGate`(次のゲート)/ `-SetWait`(待ち)/ `-SetCodexRun`: state.md の欄を更新(`updated:` は自動)。他の欄は `-Set 'key=value'`(1 つ)。欄を「なし(`-`)」に戻すときは `-Clear '待ち,codex-run'`(単独の `-` は起動引数として渡せない)
 - `-Mark`: 境界リセットの印を置く(「境界リセット」)
 - `STATUS: OK` を確認する。`FAILED` のときは何も書かれていない(`REASON:` を見る)
-- 報告の転記は `impl-check.ps1 -SaveReport` / `codex-status.ps1` が担う(同じ内容を 2 度書かない)
+- 報告の転記は `impl-check.ps1 -SaveReport` / `codex-status.ps1` が担う
 - スカウトは `scout.ps1` が成功時に記帳する。Opus が手で書くのは代行したときの 1 行だけ
 
 ## ゲート保護ルール(絶対)
 
 1. Fable PASS 前に人間へ受け入れを求めない(SK-007)
 2. human-report.md(評価パッケージ)なしで Human Acceptance に進まない(SK-008)
-3. Checkpoint(高信頼はマイルストーン)の acceptance.md に ACCEPT がない状態で確定処理をしない(SK-009)。MVPの中間コミット(B-6 PASS後)は可
+3. Checkpoint(高信頼はマイルストーン)の acceptance.md に ACCEPT がない状態で確定処理をしない(SK-009)。MVPの中間コミット(B-6 PASS後)は可。conditional-auto の ACCEPT は `acceptance-check.ps1` の記録だけ
 4. 必須成果物が欠けた状態でFableゲートを呼ばない — 欠落は自分で差し戻して埋める(NFR-05)
 5. 実装役(Sonnet)にも codex にもコミットさせない
 6. 否定リストに触れる仮説を自律実行しない — エスカレーションまたは人間確認へ

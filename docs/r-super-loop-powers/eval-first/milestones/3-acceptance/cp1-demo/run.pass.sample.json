@@ -1,0 +1,53 @@
+{
+    "run":  1,
+    "at":  "2026-12-12T11:58:31+09:00",
+    "milestone":  "1-count-lines",
+    "counted":  true,
+    "fingerprint":  "b002a87becf0cace354fd098325fe45706b8c7f18e39229c928afa7e33a00d4c",
+    "criteriaHash":  "60ee70bcf8d230f1ea76ae2d1624412d02929386ba4e930a0c05b08bc9a71f6b",
+    "results":  [
+                    {
+                        "id":  "C1",
+                        "required":  true,
+                        "exit":  0,
+                        "passed":  true,
+                        "status":  "passed",
+                        "reason":  "",
+                        "outputPath":  "eval-runs/1-count-lines/outputs/run-1/C1.stdout.txt",
+                        "stderrPath":  "eval-runs/1-count-lines/outputs/run-1/C1.stderr.txt",
+                        "elapsedSec":  2.3
+                    },
+                    {
+                        "id":  "C2",
+                        "required":  false,
+                        "exit":  0,
+                        "passed":  true,
+                        "status":  "passed",
+                        "reason":  "",
+                        "outputPath":  "eval-runs/1-count-lines/outputs/run-1/C2.stdout.txt",
+                        "stderrPath":  "eval-runs/1-count-lines/outputs/run-1/C2.stderr.txt",
+                        "elapsedSec":  1.3
+                    }
+                ],
+    "score":  100,
+    "requiredPassed":  1,
+    "requiredTotal":  1,
+    "optionalFailed":  0,
+    "incompleteCount":  0,
+    "incompleteReasons":  [
+
+                          ],
+    "trial":  1,
+    "verdict":  "pass",
+    "holdoutResults":  [
+
+                       ],
+    "holdoutSummary":  {
+                           "included":  false,
+                           "total":  0,
+                           "passed":  0,
+                           "failed":  0,
+                           "notRun":  0,
+                           "blocksAcceptance":  true
+                       }
+}

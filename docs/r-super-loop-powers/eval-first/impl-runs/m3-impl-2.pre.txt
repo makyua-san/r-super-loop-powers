@@ -1,0 +1,9 @@
+docs/r-super-loop-powers/eval-first/call-log.md	dfd278dbcfddedd12200c8882ba07ea0385b8f71
+docs/r-super-loop-powers/eval-first/hook-log.md	254fb21f6e9f3ba56f6c2332bf090c8cf326ac6f
+docs/r-super-loop-powers/eval-first/resume-packet.md	9d8d7610defee61ab9242ce56643df773c3ae04b
+docs/r-super-loop-powers/eval-first/events/20261211205929-43264159.json	ac369a2d51a1e834a87161768fca87d0fac06f72
+docs/r-super-loop-powers/eval-first/impl-runs/m3-impl.base.txt	cba0ed4cf1c25a6c02f499686885407b7aefc584
+docs/r-super-loop-powers/eval-first/impl-runs/m3-impl.ctx.json	8ade54fe870a5e780805691fe2f698857945de9f
+docs/r-super-loop-powers/eval-first/impl-runs/m3-impl.pre.txt	844affe12097bfaa3d7060f362e4506d0416f73b
+docs/r-super-loop-powers/eval-first/impl-runs/m3-impl.prompt.md	a3c5953dc01ba123171adbeec3ff3e7a9b0deb5c
+docs/r-super-loop-powers/eval-first/milestones/3-acceptance/b1-notes.md	f53cf32c18cb5d9d07565266fe0c38e592cbd996

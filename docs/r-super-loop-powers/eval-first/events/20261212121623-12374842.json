@@ -1,0 +1,14 @@
+{
+    "id":  "20261212121623-12374842",
+    "at":  "2026-12-12T12:16:23.7782675+09:00",
+    "kind":  "call",
+    "changes":  {
+
+                },
+    "who":  "fable",
+    "purpose":  "B-6 3-acceptance PASS",
+    "phase":  "human-acceptance",
+    "milestone":  "3-acceptance",
+    "checkpoint":  "3-acceptance",
+    "waitKind":  "none"
+}

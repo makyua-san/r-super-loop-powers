@@ -308,6 +308,36 @@ $keys = @($r.Out -split "`r?`n" | Where-Object { $_ } | ForEach-Object { ($_ -sp
 Check 'event-keeps-legacy-output' (($stl -eq $expectState -or ($stl -replace '- updated: \d{4}-\d{2}-\d{2} \d{2}:\d{2}', '- updated: X') -eq ($expectState -replace '- updated: \d{4}-\d{2}-\d{2} \d{2}:\d{2}', '- updated: X')) -and $lgl -match '(?m)^# call-log — gl\r?\n\r?\n2026-10-10 09:00 \| fable \| goal-definition \| 既存の行\r?\n\d{4}-\d{2}-\d{2} \d{2}:\d{2} \| fable \| milestone-implementation \| legacy\r?\n$' -and (@($keys | Where-Object { @('SET', 'UPDATED', 'LOGGED', 'STATUS') -notcontains $_ }).Count -eq 0)) ($stl + $lgl + $r.Out)
 Check 'event-files-not-in-legacy-files' ((@(Get-ChildItem -LiteralPath $gl -File | ForEach-Object { $_.Name }) -join ',') -eq 'call-log.md,state.md') ((Get-ChildItem -LiteralPath $gl | ForEach-Object { $_.Name }) -join ',')
 
+# --- eval-first M3: finalization needs a valid acceptance record (only for a goal under the contract) ---------------
+$stateFin = $stateContract -replace '- phase: goal-definition', '- phase: human-acceptance'
+$gfz = Join-Path $proj 'docs\r-super-loop-powers\gfin'
+W (Join-Path $gfz 'state.md') $stateFin
+W (Join-Path $gfz 'call-log.md') "# call-log - gfin`n`n"
+$before = Get-Tree $gfz
+$r = Invoke-Log $gfz @('-SetPhase', 'finalization', '-Who', 'fable', '-Purpose', 'p')
+Check 'finalize-needs-accept' ($r.Code -ne 0 -and $r.Out -match '(?m)^STATUS: REFUSED\r?$' -and $r.Out -match 'acceptance\.md' -and (Get-Tree $gfz) -eq $before) $r.Out
+$r = Invoke-Log $gfz @('-Set', 'phase=finalization')
+Check 'finalize-needs-accept-via-set' ($r.Code -ne 0 -and $r.Out -match '(?m)^STATUS: REFUSED\r?$' -and (Get-Tree $gfz) -eq $before) $r.Out
+W (Join-Path $gfz 'milestones\2-two\acceptance.md') "# acceptance`n`nACCEPT`n`nlegend: ACCEPT | REJECT`n"
+$before = Get-Tree $gfz
+$r = Invoke-Log $gfz @('-SetPhase', 'finalization')
+Check 'finalize-accept-text-only-refused' ($r.Code -ne 0 -and $r.Out -match '(?m)^STATUS: REFUSED\r?$' -and (Get-Tree $gfz) -eq $before) $r.Out
+$fakeAuto = "# acceptance`n`nACCEPT`n`n$fenceE" + "json`n" + '{ "decision": "ACCEPT", "mode": "conditional-auto", "checkpoint": "2-two", "scope": ["2-two"], "agreementVersion": 1, "evidence": ["x"], "evidenceHashes": { "x": "y" }, "gate": { }, "at": "2026-12-12" }' + "`n$fenceE`n"
+W (Join-Path $gfz 'milestones\2-two\acceptance.md') $fakeAuto
+W (Join-Path $gfz 'milestones\2-two\human-report.md') "# report`n`n## post report`n"
+$before = Get-Tree $gfz
+$r = Invoke-Log $gfz @('-SetPhase', 'finalization')
+Check 'finalize-hand-written-auto-refused' ($r.Code -ne 0 -and $r.Out -match '(?m)^STATUS: REFUSED\r?$' -and (Get-Tree $gfz) -eq $before) $r.Out
+$humRec = '{ "decision": "ACCEPT", "mode": "human", "checkpoint": "2-two", "scope": ["2-two"], "agreementVersion": 1, "evidence": [], "gate": { }, "requestIds": [], "findings": [], "answerRef": "hearing-log round 1", "at": "2026-12-12" }'
+W (Join-Path $gfz 'milestones\2-two\acceptance.md') ("# acceptance`n`nACCEPT (human)`n`n$fenceE" + "json`n" + $humRec + "`n$fenceE`n")
+$r = Invoke-Log $gfz @('-SetPhase', 'finalization')
+Check 'finalize-human-record-allowed' ($r.Code -eq 0 -and $r.Out -match '(?m)^STATUS: OK' -and (Get-Text (Join-Path $gfz 'state.md')) -match '(?m)^- phase: finalization\r?$') $r.Out
+# a goal without the contract is not checked: finalization works exactly as before
+$gnf = Join-Path $proj 'docs\r-super-loop-powers\gnf'
+W (Join-Path $gnf 'state.md') ($stateFin -replace "- eval-contract: 1`n", '')
+$r = Invoke-Log $gnf @('-SetPhase', 'finalization')
+Check 'finalize-no-contract-unchanged' ($r.Code -eq 0 -and $r.Out -match '(?m)^STATUS: OK' -and (Get-Text (Join-Path $gnf 'state.md')) -match '(?m)^- phase: finalization\r?$') $r.Out
+
 $b = [IO.File]::ReadAllBytes($script)
 Check 'script-has-bom' ($b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF) 'save loop-log.ps1 as UTF-8 with BOM'
 

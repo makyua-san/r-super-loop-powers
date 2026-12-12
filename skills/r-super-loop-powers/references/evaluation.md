@@ -46,3 +46,30 @@ SKILL.md の起動時チェック 9 から読まれる。ゴールの「どう�
 - **文脈を分けるだけで、見えない保証は無い。** 同じファイルシステム上にあるので、実装役が探せば読める。見せない運用は文脈を分ける約束であって、守られた証明ではない(実装依頼に載せない・prompt に書かないところまでが約束)。
 - B-6 の前に `eval-run.ps1 ... -IncludeHoldout` で確かめる。holdout は同じ実行器(別プロセス・WorkDir 固定)で実行され、対応する criterion の `timeoutSec` を引き継ぎ、exit 0 で合格。`holdoutResults[]` に入力・期待・実測の説明を残す。点数にも停滞の計算にも混ぜない(別記録)。成果物が変わっていなければ測り直し(`checks/`)として残り、試行は増えない。
 - 必須 criterion に対応する holdout の未実行・失敗は受け入れを止める材料(`holdoutSummary.blocksAcceptance`)。**失敗も隠さず、結果を submission に載せる。**
+
+## 6. 確認依頼の型(B-7。受け入れを省くときも作る)
+
+- `human-report.md` は `templates/human-review-report.md` の型で作る: 「AI が確かめ済みの点と結果」(criteria ID・結果・run ファイル。AI の実測結果で、実装役の自己申告ではない)/「人間に見てほしい点」(固定 ID 付き。評価計画の `humanReview` と、合意との差のある点・`HUMAN_REASON:`)/「見せない確認項目」(5 の注記つき)/「事後報告」(受け入れを省いたときだけ)。1〜2 画面に収める。
+- **人間の確認事項には固定 ID を付ける**(`<Checkpoint 名>#1` のように、同じ Checkpoint の中で変えない)。受け入れの記録(`acceptance.md` の機械欄)には、依頼 ID(`requestIds`)・発見点の分類(`findings`)・人間の回答への参照(`answerRef`)を残す。
+- **受け入れを省く場合も B-7 は作る。** 条件不成立だけを理由に、検査に通っていない成果を人間へ受け入れ依頼しない: 自動の確認が不合格なら先に B-3 / B-6 へ戻す。
+
+## 7. 受け入れの判定と記録(B-8 の前・`bin/acceptance-check.ps1`)
+
+- **合意の固定(A-8)**: 承認されたら `acceptance-check.ps1 -GoalDir "<goal-dir>" -WorkDir "<ルート>" -Snapshot -Version 1`。`agreement/<版>/` に Goal Frame・評価計画・見本を複写し、`hashes.json`(criteria / humanReview / acceptance / stop / operations / 環境の prepare・probe・needsHuman / 見本の指紋 / 対象範囲のハッシュと、このときの `HEAD`)を書く。既存の版への上書きは拒否。版 2 以降は、人間の承認を `decisions.md` の JSON フェンスに残す: `{"agreementApproval":[{"version":2,"approvedBy":"human","ref":"<hearing-log のラウンド等>"}]}`(AI の承認や参照の無いものは通らない)。ハッシュは JSON のキー順・書式に依らず、閾値や期待値の変更では変わる。疎通の記録(`probeRef`)や `status` の更新では変わらない。
+- **Checkpoint 名**は `3-<名前>` のような正規 ID(`CP1` などは表示ラベル)。`humanReview` のキーが Checkpoint の境界、`milestones` のキーが作業順で、対象範囲は「前の Checkpoint(番号が小さい直前の `humanReview` キー)より後〜対象まで」の全マイルストーン。A-6 のゲートで、goal-plan の Checkpoint 配置とこの 2 つのキーが一致していることを確かめる。キーが欠ける・番号が付いていない・範囲が決まらないときは HUMAN。
+- **B-6 の機械欄**: ゲートFable の判定ファイル(`gate-decision.md`)の最後の JSON フェンス 1 つだけが読まれる(本文・凡例・それより前のフェンスの `PASS` は読まない。末尾が壊れていれば不明)。範囲内の**全マイルストーン**の判定ファイルが要る。キー: `verdict`・`agreementDiff`・`irreversible`・`checkpoint`・`evidence`(run ファイル)に加え、`agreementVersion`(比較した合意版)と `evidenceHashes`(`{"<run ファイル>": "<SHA256>"}`。run の内容を固定する)。**過去のマイルストーンの証拠が現在の成果物に対して古いときは、`eval-run.ps1` で再確認してからゲートへ渡す。**
+- **B-8 の前に** `acceptance-check.ps1 -GoalDir … -WorkDir … -Checkpoint "<n>-<名前>" -Check`。`STATUS: OK` は HUMAN でも出るので、**`ROUTE: AUTO` を明示的に確かめる**。AUTO になる 4 条件はすべて満たす必要がある:
+  1. 自動の確認がすべて通る(`COND_EVAL`): 範囲内の各マイルストーンの最新 run が現在の成果物・現在の基準で、必須・任意の全基準が `passed`、`incomplete` でなく、見せない確認項目(holdout)が実行されて全部通り、ゲートの `evidence` と `evidenceHashes` が最新の run と一致する。verdict だけは読まない。
+  2. 最初の合意と差なし(`COND_DIFF`): ゲートの `agreementDiff: none`・`verdict: PASS`・`checkpoint` と `agreementVersion` が一致し、評価計画のハッシュが最新の合意版と同じ(違うときは `HASH_DIFF:` がどれかを出す)。
+  3. 人間が見る点が無い(`COND_HUMAN_REVIEW`): `humanReview["<Checkpoint 名>"]` が明示的な `[]`(キーが無い・合意後に削った・空にした、は HUMAN)。
+  4. 取り消せない操作が無い(`COND_IRREVERSIBLE`): ゲートの `irreversible: none`、宣言された `operations` が空、`needsHuman` の環境が範囲に無い。**変更ファイル一覧は実装役の報告ではなく、合意時点の `HEAD` から現在までの git の差分から機械で作る**(`CHANGED_FILE:`)。差分の材料が無い、またはマイルストーンの `submission.md` に「操作記録」の節(実装役の外で行った操作。無ければ「なし」と書く)が無いときは `unknown` で HUMAN。CLI は自由文を読んで安全とは推定しない。
+  - MVP でない(高信頼)・`acceptance` が `conditional` でない(このゴール自身は `always-human`)・`eval-contract` が無い、も HUMAN(`COND_MODE`)。
+- **AUTO のとき**: `acceptance-check.ps1 … -RecordAuto`(書く直前に再判定する。既存の `acceptance.md` は置換しない)→ 待ちを置かずに 事後報告を `human-report.md` に書く(確定コミット・マージコミットの欄は確定後に追記)→ `loop-log.ps1 -SetPhase finalization`(`eval-contract` のゴールでは、`acceptance.md` の機械欄が有効で、`conditional-auto` なら再判定が AUTO で、`human-report.md` に事後報告節(確定した内容・AI の確認結果・戻し方 `git revert`)があることを入口が確かめる。手書きの `mode: conditional-auto` や本文の `ACCEPT` だけでは通らない)→ **B-10 の直前にも有効性を確かめる** → B-10 の確定コミット。作業ブランチで作業しているときは、Opus が `--no-ff` でローカルの main にマージする(push は含めない)。戻し方は通常コミットなら `git revert <SHA>`、マージなら `git revert -m 1 <SHA>`。人間には 3 行(確定した・確かめた結果・戻し方)で知らせる。
+- **HUMAN のとき**: `HUMAN_REASON:` の点だけを人間への依頼(固定 ID 付き)に載せる。人間の回答は `acceptance.md` の機械欄(`decision` / `mode: human` / `checkpoint` / `scope` / `agreementVersion` / `evidence` / `gate` / `at` / `requestIds` / `findings` / `answerRef`)に残す。本文の `ACCEPT` の文字だけは拾われない。
+- 受け入れの記録の機械検査は `eval-contract: 1` のゴールだけにかかる(契約のない既存のゴールの確定は従来どおり)。
+- **このリポジトリでの扱い**: 自動での受け入れはこのリポジトリでは実行しない(一時ディレクトリの題材でだけ示す)。このゴール `eval-first` は `always-human`。
+
+## 8. あとで見つかった問題(follow-ups)
+
+- 受け入れのあとで見つかった問題は `follow-ups/<id>.md`(`templates/follow-up.md`)に書く: 発見内容・発見点の分類・関連 Checkpoint・受け入れ方式(`human` / `conditional-auto`)・issue ID。
+- rb などの外部サービスへの起票は外部への送信にあたる。**人間の確認を取ってから**起票し、issue ID を追記する(確認なしに起票しない)。

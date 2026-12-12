@@ -1,0 +1,21 @@
+{
+    "id":  "20261212121623-02554168",
+    "at":  "2026-12-12T12:16:23.6946322+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "phase":  [
+                                  "milestone-implementation",
+                                  "human-acceptance"
+                              ],
+                    "次のゲート":  [
+                                  "impl-gate",
+                                  "human-acceptance"
+                              ]
+                },
+    "who":  "fable",
+    "purpose":  "B-6 3-acceptance PASS",
+    "phase":  "human-acceptance",
+    "milestone":  "3-acceptance",
+    "checkpoint":  "3-acceptance",
+    "waitKind":  "none"
+}

@@ -1,6 +1,6 @@
 # 再開パケット — eval-first
 
-- 生成: 2026-12-11 19:40
+- 生成: 2026-12-12 12:40
 - goal-dir: C:\Users\makyu\Desktop\project\r-super-loop-powers\docs\r-super-loop-powers\eval-first
 - skill-dir: C:\Users\makyu\Desktop\project\r-super-loop-powers\skills\r-super-loop-powers
 - 全文: C:\Users\makyu\Desktop\project\r-super-loop-powers\docs\r-super-loop-powers\eval-first\resume-packet.md
@@ -9,21 +9,21 @@
 ## 1. state.md(全文)
 
 # state — eval-first
-- phase: milestone-implementation
+- phase: human-acceptance
 - 強度: MVP
-- milestone: 1-eval-plan
+- milestone: 3-acceptance
 - 次のCheckpoint: 3-acceptance
-- 担当: opus-main
-- 次のゲート: impl-gate
-- 待ち: -
+- 担当: human
+- 次のゲート: human-acceptance
+- 待ち: 人間: Checkpoint 3-acceptance の受け入れテスト結果(CP1#1〜#7 ごとの ACCEPT / REJECT とコメント)
 - skill-dir: C:\Users\makyu\Desktop\project\r-super-loop-powers\skills\r-super-loop-powers
 - codex-env: C:\Users\makyu\Desktop\project\r-super-loop-powers\docs\r-super-loop-powers\eval-first\codex-env.json
 - codex-run: -
-- updated: 2026-12-11 19:33
+- updated: 2026-12-12 12:16
 
 ## 2. 待ち
 
-なし
+人間: Checkpoint 3-acceptance の受け入れテスト結果(CP1#1〜#7 ごとの ACCEPT / REJECT とコメント)
 
 ## 3. 仮説自律の否定リスト(policy.md 原文)
 
@@ -82,7 +82,7 @@
 
 ## 5. 未完了の委譲
 
-(なし)
+- impl-runs/m3-impl (prompt あり・report なし。実装役の委譲はセッションを跨がない: git status を見てから新しいラベルで再委譲)
 
 ## 6. 対象マイルストーン(goal-plan.md)
 
@@ -104,18 +104,23 @@
 | A2 | 今回の対象は Claude Code 版だけで、Codex 単独で動かす版(skills-codex)へは移植しない(既存の同期とテストは壊さない) | 中 | まとめで「やらないこと」として仮に置き、利用者の指摘が無かった(hearing-log ラウンド 7) | 範囲を絞り、区切りごとに早く使って確かめられる | Goal Plan の承認(A-8)で範囲として示し、利用者が確かめる | 未検証 |
 | A3 | RB-134 の「今は同じものにN個持たせてる」は、同じモデル・同じ指示で複数作らせていて似た案しか出ない、という意味。だからモデルや作り方の指示を変えて違いのある案を出す | 中 | 原文と、ハーネス内に複数案を作って選ぶ仕組みが見つからなかった照合結果(scout-1)。まとめで示し、利用者の指摘が無かった | 複数案に実質的な違いを持たせ、人間が選ぶ意味を作る | 複数案の実演(受け入れ)で、案の違いが選ぶのに足りるかを利用者が見る | 未検証 |
 | A4 | RB-36 の「train と test に分ける」は、実装役に見せる確認項目と、見せずに取っておいて最後の判定で使う確認項目を分ける意味。「/eval 取り入れ」は特定のコマンドの指定ではなく、評価の考え方を取り入れる意図 | 低 | 原文は短く、何を指すかの説明が無い。まとめで示し、利用者の指摘が無かった | 見えている確認項目だけへの合わせ込み(部分最適化)を防ぐ | 評価の設計の区切りの受け入れで、見せない確認項目の扱いを利用者に示して確かめる | 未検証 |
+| A7 | 人間待ちは `-SetWait "人間: …"` と書く約束で、待ちの種別(人間 / 並行 / 不明)を events から数えられる。workflow-b の既存の待ち文(B-4・B-8 など)はまだこの書き方になっていない | 中 | evaluation.md 3 と loop-log の実装。workflow-b は M1 の範囲外 | 成績表(基準 8)の「人間を待った時間」を数えられるようにする | M5 の成績表を作る前に、workflow-b の待ち文をこの書き方にそろえ、このゴールの events で人間待ちが human と数えられるかを見る | 未検証 |
+| A8 | 新しいゴールで A-0 に `eval-contract: 1` を書き忘れても、評価計画の検査は働かず無検査で実装に入れる。今は手順(evaluation.md・SKILL.md の state 雛形)頼みで、機械の検出は無い | 中 | B-6(M1)ゲートFable の申し送り 1 | 承認基準 2「欠けていると実装へ進めない」を、契約の書き忘れで抜けないようにする | CP1 の通し実演までに、未記入を機械で検出する経路を用意するか、未知として評価パッケージで人間に示す | 未検証 |
+| A10 | 基準から環境への参照欄が無いため、`needsHuman` の環境が 1 つでも含まれるマイルストーンは、その全基準を自動では実行しない(安全側に倒す)。粗いが、取り消せない操作を自動で走らせないことを優先する | 中 | M2 実装役の判断(needs-human-not-run) | 取り消せない操作を常に人間の確認に回す(制約) | 実ゴールで `needsHuman` を含むマイルストーンが自動評価できず手間が増えないかを、運用で見る | 未検証 |
+| A11 | 取り消せない操作の判定材料として、各マイルストーンの submission.md に「操作記録」の節(無ければ「なし」)が要り、無ければ `COND_IRREVERSIBLE: unknown` で HUMAN。提出の型 `templates/approval-submission.md` には、まだこの節が無い | 中 | M3 実装役の判断(型は M3 の範囲外) | 省略の条件「取り消せない操作が無い」を、申告でなく記録と差分で判定する | 型に節が無いままだと、条件付きのゴールでも毎回 HUMAN に回り省略が効かない。M5 の仕上げで型に節を足すかを決める | 未検証 |
+| A12 | Checkpoint の範囲は「`humanReview` のキーが境界、`milestones` のキーが作業順」で、番号順に直前の境界より後〜対象まで。番号の無いキー・重複番号は範囲が決まらず HUMAN。宣言された `operations` が 1 件でもあれば HUMAN(内容から安全とは推定しない) | 中 | M3 実装役の判断(tech-assessment M3 1 の解釈) | 省略を、範囲が曖昧なときや操作の申告があるときに起こさない(安全側) | 実ゴールで範囲の解釈が goal-plan の Checkpoint 配置と食い違わないかを、運用で見る | 未検証 |
 
 ## 8. 直近の判定
 
-[goal-gate-decision.md]
-# Goal Gate Decision — eval-first(A-6、ゲートFable 新規インスタンス)
+[milestones\3-acceptance\gate-decision-1.md]
+# Implementation Gate — eval-first / Milestone 3: acceptance(B-6、ゲートFable 新規インスタンス、1 回目)
 
 PASS
 
 **根拠**
-- 承認基準 1〜9 のすべてに、対応するマイルストーン・テスト・実演が割り当てられている。基準 2・4 は入口での拒否と 4 条件 16 通り、高信頼、取り消せない操作の機械検査で示す計画になっている。
-- 終了条件と照合して、残存未知は許容できる。A1 は CP3、A3 は CP2、A4 は CP1、A2 は A-8 で確かめる区切りが決まっており、どれも「未検証」のまま扱われている。止める条件の既定値と環境準備は「運用で見る懸念」に回っている。
-- 否定リスト違反はない。自動確定は手元の main へのマージまでで push を含まず、外部への起票と `needsHuman` の準備は人間確認、判定不明は HUMAN に倒れる。このゴール自身は `always-human` で、条件付きの省略を自分の合格に使わない。
+- 基準 3・4 は満たしている。確認依頼の型は 4 区分に分かれ、省略の 4 条件・高信頼・契約なし・取り消せない操作の各経路が機械検査(実装役以外の再実行で全 17 本合格)にあり、実演ログでも AUTO と HUMAN の両経路と確定入口の拒否が確認できる。
+- 基準 1・2・5・9 は継続して満たしている。SKILL.md は 24557 / 24576 バイト、実演で欠けた計画の拒否と plateau・max-trials の停止が出ている。
+- 残存未知は A8・A4 を CP1 で利用者に示す扱いで、前ゲートの申し送りどおり。A10〜A12 は HUMAN に倒れる安全側で、終了条件を妨げる未決はない。
 
 ## 9. 直近 retro の「次回変えること」
 

@@ -1,0 +1,21 @@
+{
+    "id":  "20261212121650-62176730",
+    "at":  "2026-12-12T12:16:50.0412555+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "担当":  [
+                               "opus-main",
+                               "human"
+                           ],
+                    "待ち":  [
+                               "-",
+                               "人間: Checkpoint 3-acceptance の受け入れテスト結果(CP1#1〜#7 ごとの ACCEPT / REJECT とコメント)"
+                           ]
+                },
+    "who":  "",
+    "purpose":  "",
+    "phase":  "human-acceptance",
+    "milestone":  "3-acceptance",
+    "checkpoint":  "3-acceptance",
+    "waitKind":  "human"
+}

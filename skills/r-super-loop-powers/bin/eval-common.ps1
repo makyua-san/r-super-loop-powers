@@ -551,3 +551,354 @@ function Get-EvalMilestoneStatus([string]$GoalDir, [string]$Milestone) {
     }
     return $st
 }
+
+# =====================================================================================================
+# M3: acceptance helpers (gate verdict, checkpoint scope, agreement hashes, acceptance record, post report).
+# ASCII only: Japanese words that must be matched are built from code points. Read-only apart from git reads.
+# =====================================================================================================
+
+# Like Get-EvalProp, but a one-element or empty array stays an array (a function return unrolls it otherwise).
+function Get-EvalRawProp($Obj, [string]$Name) {
+    if ($null -eq $Obj) { return $null }
+    $v = $null
+    if ($Obj -is [System.Collections.IDictionary]) { if ($Obj.Contains($Name)) { $v = $Obj[$Name] } }
+    else { $pp = $Obj.PSObject.Properties[$Name]; if ($null -ne $pp) { $v = $pp.Value } }
+    return ,$v
+}
+
+function ConvertFrom-EvalCodePoints([int[]]$Codes) { return (-join ($Codes | ForEach-Object { [char]$_ })) }
+
+# Key-order independent JSON text: object keys sorted (ordinal), arrays keep their order. Used for hashes, so
+# that reformatting or reordering keys never invalidates an agreement, but changing a value does.
+function ConvertTo-EvalCanonJson($V) {
+    if ($null -eq $V) { return 'null' }
+    if ($V -is [bool]) { if ($V) { return 'true' } else { return 'false' } }
+    if ($V -is [string]) {
+        $s = $V.Replace('\', '\\').Replace('"', '\"').Replace("`r", '\r').Replace("`n", '\n').Replace("`t", '\t')
+        return ('"' + $s + '"')
+    }
+    if (($V -is [int]) -or ($V -is [long]) -or ($V -is [double]) -or ($V -is [decimal]) -or ($V -is [single])) {
+        return [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, '{0}', $V)
+    }
+    if ($V -is [System.Collections.IDictionary]) {
+        $keys = [string[]]@($V.Keys | ForEach-Object { [string]$_ })
+        [Array]::Sort($keys, [System.StringComparer]::Ordinal)
+        $parts = @()
+        foreach ($k in $keys) { $parts += ((ConvertTo-EvalCanonJson $k) + ':' + (ConvertTo-EvalCanonJson $V[$k])) }
+        return ('{' + ($parts -join ',') + '}')
+    }
+    if ($V -is [System.Management.Automation.PSCustomObject]) {
+        $keys = [string[]]@($V.PSObject.Properties | ForEach-Object { $_.Name })
+        [Array]::Sort($keys, [System.StringComparer]::Ordinal)
+        $parts = @()
+        foreach ($k in $keys) { $parts += ((ConvertTo-EvalCanonJson $k) + ':' + (ConvertTo-EvalCanonJson $V.PSObject.Properties[$k].Value)) }
+        return ('{' + ($parts -join ',') + '}')
+    }
+    if ($V -is [System.Collections.IEnumerable]) {
+        $parts = @()
+        foreach ($x in $V) { $parts += (ConvertTo-EvalCanonJson $x) }
+        return ('[' + ($parts -join ',') + ']')
+    }
+    return (ConvertTo-EvalCanonJson ([string]$V))
+}
+
+# "- <key>: value" of a state.md text ('' when absent).
+function Get-EvalStateField([string]$Text, [string]$Key) {
+    if (-not $Text) { return '' }
+    $m = [regex]::Match($Text, '(?m)^\s*-\s*' + [regex]::Escape($Key) + ':[ \t]*([^\r\n]*)')
+    if ($m.Success) { return $m.Groups[1].Value.Trim() }
+    return ''
+}
+
+# Fences of a text, scanned line by line: @{ Fences = @({Lang;Body;Closed}); Unclosed = <bool> }.
+function Get-EvalFences([string]$Text) {
+    $res = [pscustomobject]@{ Fences = @(); Unclosed = $false }
+    if (-not $Text) { return $res }
+    $list = New-Object System.Collections.Generic.List[object]
+    $open = $null
+    $body = New-Object System.Collections.Generic.List[string]
+    foreach ($line in ($Text -split "`r?`n")) {
+        if ($null -eq $open) {
+            $m = [regex]::Match($line, '^[ \t]*(`{3,})[ \t]*([A-Za-z0-9_+-]*)[ \t]*$')
+            if ($m.Success) { $open = $m.Groups[2].Value.ToLowerInvariant(); $body.Clear() }
+        } else {
+            if ([regex]::IsMatch($line, '^[ \t]*`{3,}[ \t]*$')) {
+                $list.Add([pscustomobject]@{ Lang = $open; Body = ($body.ToArray() -join "`n"); Closed = $true })
+                $open = $null
+            } else { $body.Add($line) }
+        }
+    }
+    if ($null -ne $open) {
+        $list.Add([pscustomobject]@{ Lang = $open; Body = ($body.ToArray() -join "`n"); Closed = $false })
+        $res.Unclosed = $true
+    }
+    $res.Fences = @($list.ToArray())
+    return $res
+}
+
+# The last json fence of a file as an object: @{ Ok; Object; Reason }. Only the last json fence is read; a file whose
+# last json fence is broken, or that ends inside an unclosed fence, is "unknown" -- an earlier fence, prose or a
+# legend never stands in for it.
+function Read-EvalLastJson([string]$Path) {
+    $res = [pscustomobject]@{ Ok = $false; Object = $null; Reason = '' }
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { $res.Reason = 'file not found'; return $res }
+    $fz = Get-EvalFences (Read-TextFile $Path)
+    if ($fz.Unclosed) { $res.Reason = 'a code fence is not closed'; return $res }
+    $js = @($fz.Fences | Where-Object { $_.Lang -eq 'json' })
+    if ($js.Count -eq 0) { $res.Reason = 'no json fence (machine field)'; return $res }
+    $obj = $null
+    try { $obj = $js[$js.Count - 1].Body | ConvertFrom-Json } catch { $res.Reason = 'the last json fence is not valid JSON'; return $res }
+    if ($null -eq $obj -or $obj -isnot [System.Management.Automation.PSCustomObject]) { $res.Reason = 'the last json fence is not a JSON object'; return $res }
+    $res.Ok = $true
+    $res.Object = $obj
+    return $res
+}
+
+# B-6 machine field of a gate decision file. Verdict etc. are '' unless the value is one of the allowed words.
+function Read-GateVerdict([string]$GateFile) {
+    $res = [pscustomobject]@{ Ok = $false; Reason = ''; Verdict = ''; AgreementDiff = ''; Irreversible = ''; Checkpoint = ''
+        AgreementVersion = $null; Evidence = @(); EvidenceHashes = $null; Path = $GateFile }
+    $r = Read-EvalLastJson $GateFile
+    if (-not $r.Ok) { $res.Reason = $r.Reason; return $res }
+    $o = $r.Object
+    $v = Get-EvalProp $o 'verdict'
+    if (($v -is [string]) -and (@('PASS', 'REVISE', 'REPLAN', 'BLOCKED') -ccontains $v)) { $res.Verdict = $v }
+    $x = Get-EvalProp $o 'agreementDiff'
+    if (($x -is [string]) -and (@('none', 'present', 'unknown') -ccontains $x)) { $res.AgreementDiff = $x }
+    $x = Get-EvalProp $o 'irreversible'
+    if (($x -is [string]) -and (@('none', 'present', 'unknown') -ccontains $x)) { $res.Irreversible = $x }
+    $c = Get-EvalProp $o 'checkpoint'
+    if (($c -is [string]) -and $c.Trim()) { $res.Checkpoint = $c.Trim() }
+    $av = Get-EvalProp $o 'agreementVersion'
+    if (($av -is [int]) -or ($av -is [long])) { $res.AgreementVersion = [int]$av }
+    $ev = (Get-EvalRawProp $o 'evidence')
+    if (($ev -is [System.Array]) -and (@($ev | Where-Object { $_ -isnot [string] }).Count -eq 0)) { $res.Evidence = @($ev) }
+    $eh = Get-EvalProp $o 'evidenceHashes'
+    if ($eh -is [System.Management.Automation.PSCustomObject]) { $res.EvidenceHashes = $eh }
+    $res.Ok = $true
+    return $res
+}
+
+function ConvertTo-EvalRel([string]$Path, [string]$GoalDir) {
+    $p = ([string]$Path).Trim() -replace '\\', '/'
+    $base = ($GoalDir.TrimEnd('\', '/') -replace '\\', '/') + '/'
+    if ($p.StartsWith($base, [System.StringComparison]::OrdinalIgnoreCase)) { $p = $p.Substring($base.Length) }
+    while ($p.StartsWith('./')) { $p = $p.Substring(2) }
+    return $p
+}
+
+function Get-EvalNumPrefix([string]$Name) {
+    $m = [regex]::Match($Name, '^(\d+)-')
+    if ($m.Success) { return [int]$m.Groups[1].Value }
+    return $null
+}
+
+# The milestones a checkpoint covers: the humanReview keys are the checkpoint boundaries and the milestones keys
+# the work order; the scope is every milestone numbered after the previous checkpoint up to this one.
+function Get-EvalCheckpointScope($Plan, [string]$Checkpoint) {
+    $r = [pscustomobject]@{ Ok = $false; Error = ''; Scope = @(); HumanReviewKeys = @(); MilestoneKeys = @(); Previous = '' }
+    if (-not $Checkpoint) { $r.Error = 'checkpoint name is empty'; return $r }
+    $hr = Get-EvalProp $Plan 'humanReview'
+    $ms = Get-EvalProp $Plan 'milestones'
+    if ($hr -isnot [System.Management.Automation.PSCustomObject]) { $r.Error = 'humanReview is missing'; return $r }
+    if ($ms -isnot [System.Management.Automation.PSCustomObject]) { $r.Error = 'milestones is missing'; return $r }
+    $hrKeys = @($hr.PSObject.Properties | ForEach-Object { $_.Name })
+    $msKeys = @($ms.PSObject.Properties | ForEach-Object { $_.Name })
+    $r.HumanReviewKeys = $hrKeys
+    $r.MilestoneKeys = $msKeys
+    if ($hrKeys -notcontains $Checkpoint) { $r.Error = "checkpoint '$Checkpoint' is not a key of humanReview"; return $r }
+    if ($msKeys -notcontains $Checkpoint) { $r.Error = "checkpoint '$Checkpoint' is not a key of milestones"; return $r }
+    $seen = @{}
+    foreach ($k in $msKeys) {
+        $n = Get-EvalNumPrefix $k
+        if ($null -eq $n) { $r.Error = "milestone key '$k' has no number prefix (<n>-<name>)"; return $r }
+        if ($seen.ContainsKey($n)) { $r.Error = "milestone number $n is used twice"; return $r }
+        $seen[$n] = $true
+    }
+    $seenH = @{}
+    foreach ($k in $hrKeys) {
+        $n = Get-EvalNumPrefix $k
+        if ($null -eq $n) { $r.Error = "humanReview key '$k' has no number prefix (<n>-<name>)"; return $r }
+        if ($seenH.ContainsKey($n)) { $r.Error = "humanReview number $n is used twice"; return $r }
+        $seenH[$n] = $true
+    }
+    $tn = Get-EvalNumPrefix $Checkpoint
+    $prevNum = 0
+    foreach ($k in $hrKeys) { $n = Get-EvalNumPrefix $k; if ($n -lt $tn -and $n -gt $prevNum) { $prevNum = $n; $r.Previous = $k } }
+    $scope = @($msKeys | Where-Object { $n = Get-EvalNumPrefix $_; $n -gt $prevNum -and $n -le $tn } | Sort-Object { Get-EvalNumPrefix $_ })
+    if ($scope.Count -eq 0) { $r.Error = 'the checkpoint covers no milestone'; return $r }
+    $r.Scope = $scope
+    $r.Ok = $true
+    return $r
+}
+
+# --- agreement (agreement/<n>/) --------------------------------------------------------------------------
+
+function Get-EvalAgreementDir([string]$GoalDir) { return (Join-Path $GoalDir 'agreement') }
+
+# Existing agreement versions, ascending numbers.
+function Get-EvalAgreementVersions([string]$GoalDir) {
+    $d = Get-EvalAgreementDir $GoalDir
+    if (-not (Test-Path -LiteralPath $d -PathType Container)) { return @() }
+    $v = @(Get-ChildItem -LiteralPath $d -Directory | Where-Object { $_.Name -match '^\d+$' } | ForEach-Object { [int]$_.Name })
+    return @($v | Sort-Object)
+}
+
+# Where a mock artifact is: relative to the goal dir first, then to the work dir. $null when not found.
+function Resolve-EvalMockArtifact([string]$Path, [string]$GoalDir, [string]$WorkDir) {
+    if (-not $Path) { return $null }
+    if ([System.IO.Path]::IsPathRooted($Path)) { if (Test-Path -LiteralPath $Path -PathType Leaf) { return $Path }; return $null }
+    foreach ($b in @($GoalDir, $WorkDir)) {
+        if (-not $b) { continue }
+        $p = Join-Path $b $Path
+        if (Test-Path -LiteralPath $p -PathType Leaf) { return $p }
+    }
+    return $null
+}
+
+# The agreement hashes of a plan: criteria / humanReview / acceptance / stop / operations / environment / mock / scope.
+# Dates, ready updates and evidence file names are not part of any of them.
+function Get-EvalAgreementHashes($Plan, [string]$GoalDir, [string]$WorkDir) {
+    $h = [ordered]@{}
+    $msObj = Get-EvalProp $Plan 'milestones'
+    $msProps = @()
+    if ($msObj -is [System.Management.Automation.PSCustomObject]) { $msProps = @($msObj.PSObject.Properties) }
+
+    $crit = @(@(Get-EvalProp $Plan 'criteria') | Where-Object { $null -ne $_ } | Sort-Object { [string](Get-EvalProp $_ 'id') })
+    $mc = [ordered]@{}
+    foreach ($p in $msProps) { $mc[$p.Name] = @(@(Get-EvalProp $p.Value 'criteria') | ForEach-Object { [string]$_ } | Sort-Object) }
+    $hold = @()
+    foreach ($x in @(@(Get-EvalProp $Plan 'holdout') | Where-Object { $null -ne $_ } | Sort-Object { [string](Get-EvalProp $_ 'id') })) {
+        $content = 'missing'
+        $hp = [string](Get-EvalProp $x 'path')
+        if ($hp) { try { $full = Join-Path $GoalDir $hp; if (Test-Path -LiteralPath $full -PathType Leaf) { $content = Get-FileHashHex $full } } catch { $content = 'missing' } }
+        $hold += [ordered]@{ id = [string](Get-EvalProp $x 'id'); path = $hp; criterion = [string](Get-EvalProp $x 'criterion'); content = $content }
+    }
+    $h['criteria'] = Get-StringHashHex (ConvertTo-EvalCanonJson ([ordered]@{ criteria = $crit; milestoneCriteria = $mc; holdout = $hold }))
+    $h['humanReview'] = Get-StringHashHex (ConvertTo-EvalCanonJson (Get-EvalProp $Plan 'humanReview'))
+    $h['acceptance'] = Get-StringHashHex (ConvertTo-EvalCanonJson ([string](Get-EvalProp $Plan 'acceptance')))
+    $cfg = Get-EvalStopSettings (Get-EvalProp $Plan 'stop')
+    $h['stop'] = Get-StringHashHex (ConvertTo-EvalCanonJson ([ordered]@{ minGain = $cfg.MinGain; plateauRuns = $cfg.PlateauRuns; maxTrials = $cfg.MaxTrials }))
+    $ops = [ordered]@{}
+    foreach ($p in $msProps) { $ops[$p.Name] = @(@(Get-EvalProp $p.Value 'operations') | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_ }) }
+    $h['operations'] = Get-StringHashHex (ConvertTo-EvalCanonJson $ops)
+    $envs = @()
+    foreach ($v in @(@(Get-EvalProp $Plan 'environment') | Where-Object { $null -ne $_ } | Sort-Object { [string](Get-EvalProp $_ 'id') })) {
+        $envs += [ordered]@{ id = [string](Get-EvalProp $v 'id'); prepare = [string](Get-EvalProp $v 'prepare'); probe = [string](Get-EvalProp $v 'probe'); needsHuman = (Get-EvalProp $v 'needsHuman') }
+    }
+    $me = [ordered]@{}
+    foreach ($p in $msProps) { $me[$p.Name] = @(@(Get-EvalProp $p.Value 'environment') | ForEach-Object { [string]$_ } | Sort-Object) }
+    $h['environment'] = Get-StringHashHex (ConvertTo-EvalCanonJson ([ordered]@{ environment = $envs; milestoneEnvironment = $me }))
+    $mock = Get-EvalProp $Plan 'mock'
+    $arts = @()
+    foreach ($a in @(Get-EvalProp $mock 'artifacts')) {
+        if ($null -eq $a) { continue }
+        $full = Resolve-EvalMockArtifact ([string]$a) $GoalDir $WorkDir
+        $sha = 'missing'
+        if ($full) { $sha = Get-FileHashHex $full }
+        $arts += [ordered]@{ path = [string]$a; sha256 = $sha }
+    }
+    $h['mock'] = Get-StringHashHex (ConvertTo-EvalCanonJson ([ordered]@{ status = [string](Get-EvalProp $mock 'status'); target = [string](Get-EvalProp $mock 'target'); artifacts = $arts }))
+    $hrKeys = @()
+    $hrObj = Get-EvalProp $Plan 'humanReview'
+    if ($hrObj -is [System.Management.Automation.PSCustomObject]) { $hrKeys = @($hrObj.PSObject.Properties | ForEach-Object { $_.Name } | Sort-Object) }
+    $h['scope'] = Get-StringHashHex (ConvertTo-EvalCanonJson ([ordered]@{ humanReviewKeys = $hrKeys; milestoneKeys = @($msProps | ForEach-Object { $_.Name } | Sort-Object) }))
+    return $h
+}
+
+# Names of the hashes that differ between a current set and an agreed set (a name missing from the agreed set differs).
+function Get-EvalHashDiff($Current, $Agreed) {
+    $diff = @()
+    foreach ($k in @($Current.Keys)) {
+        $a = Get-EvalProp $Agreed $k
+        if ($null -eq $a -or [string]$a -ne [string]$Current[$k]) { $diff += [string]$k }
+    }
+    return $diff
+}
+
+# Human approval of an agreement version: a json fence of <goal-dir>\decisions.md with
+#   { "agreementApproval": [ { "version": 2, "approvedBy": "human", "ref": "<hearing-log round etc.>" } ] }
+function Test-EvalAgreementApproved([string]$GoalDir, [int]$Version) {
+    $text = Read-TextFile (Join-Path $GoalDir 'decisions.md')
+    if (-not $text) { return $false }
+    foreach ($f in @((Get-EvalFences $text).Fences)) {
+        if ($f.Lang -ne 'json' -or -not $f.Closed) { continue }
+        $o = $null
+        try { $o = $f.Body | ConvertFrom-Json } catch { continue }
+        if ($o -isnot [System.Management.Automation.PSCustomObject]) { continue }
+        foreach ($e in @(Get-EvalProp $o 'agreementApproval')) {
+            if ($null -eq $e) { continue }
+            $ver = Get-EvalProp $e 'version'
+            if ((($ver -is [int]) -or ($ver -is [long])) -and [int]$ver -eq $Version -and [string](Get-EvalProp $e 'approvedBy') -ceq 'human' -and (Test-EpText (Get-EvalProp $e 'ref'))) { return $true }
+        }
+    }
+    return $false
+}
+
+# --- acceptance record (milestones/<checkpoint>/acceptance.md, machine field = last json fence) ------------
+
+function Get-EvalAcceptancePath([string]$GoalDir, [string]$Checkpoint) {
+    return (Join-Path (Join-Path (Join-Path $GoalDir 'milestones') $Checkpoint) 'acceptance.md')
+}
+
+# Shape check of an acceptance record. Returns @{ Found; Valid; Mode; Object; Errors }. Only the machine field
+# counts: an "ACCEPT" in the prose is never read.
+function Read-EvalAcceptanceRecord([string]$GoalDir, [string]$Checkpoint) {
+    $path = Get-EvalAcceptancePath $GoalDir $Checkpoint
+    $res = [pscustomobject]@{ Found = $false; Valid = $false; Mode = ''; Object = $null; Errors = @(); Path = $path }
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { $res.Errors = @("acceptance.md not found for checkpoint '$Checkpoint'"); return $res }
+    $res.Found = $true
+    $r = Read-EvalLastJson $path
+    if (-not $r.Ok) { $res.Errors = @("acceptance.md machine field: $($r.Reason)"); return $res }
+    $o = $r.Object
+    $res.Object = $o
+    $e = New-Object System.Collections.Generic.List[string]
+    if ([string](Get-EvalProp $o 'decision') -cne 'ACCEPT') { $e.Add('decision must be ACCEPT') }
+    $mode = [string](Get-EvalProp $o 'mode')
+    if (@('human', 'conditional-auto') -cnotcontains $mode) { $e.Add('mode must be human or conditional-auto') }
+    $res.Mode = $mode
+    if ([string](Get-EvalProp $o 'checkpoint') -cne $Checkpoint) { $e.Add("checkpoint must be '$Checkpoint'") }
+    $sc = (Get-EvalRawProp $o 'scope')
+    if (-not (($sc -is [System.Array]) -and $sc.Count -gt 0)) { $e.Add('scope must be a non-empty array of milestones') }
+    $av = Get-EvalProp $o 'agreementVersion'
+    if (-not ((($av -is [int]) -or ($av -is [long])) -and $av -ge 1)) { $e.Add('agreementVersion must be an integer >= 1') }
+    $evR = (Get-EvalRawProp $o 'evidence')
+    if ($evR -isnot [System.Array]) { $e.Add('evidence must be an array') }
+    if ($null -eq (Get-EvalProp $o 'gate')) { $e.Add('gate is missing') }
+    if (-not (Test-EpText (Get-EvalProp $o 'at'))) { $e.Add('at (date) is missing') }
+    if ($mode -ceq 'human') {
+        if (-not (Test-EpText (Get-EvalProp $o 'answerRef'))) { $e.Add('human mode needs answerRef (a reference to the human answer)') }
+        if ((Get-EvalRawProp $o 'requestIds') -isnot [System.Array]) { $e.Add('human mode needs requestIds (an array, [] allowed)') }
+        if ((Get-EvalRawProp $o 'findings') -isnot [System.Array]) { $e.Add('human mode needs findings (an array, [] allowed)') }
+    } elseif ($mode -ceq 'conditional-auto') {
+        if ($evR -is [System.Array] -and $evR.Count -eq 0) { $e.Add('conditional-auto needs evidence') }
+        if ($null -eq (Get-EvalProp $o 'evidenceHashes')) { $e.Add('conditional-auto needs evidenceHashes') }
+    }
+    $res.Errors = $e.ToArray()
+    $res.Valid = ($e.Count -eq 0)
+    return $res
+}
+
+# Post report section of human-report.md: a heading with "jigo hokoku" whose section names what was finalized,
+# the AI's check result and how to revert (git revert).
+function Test-EvalPostReport([string]$Text) {
+    if (-not $Text) { return $false }
+    $kw = ConvertFrom-EvalCodePoints @(0x4E8B, 0x5F8C, 0x5831, 0x544A)
+    $lines = $Text -split "`r?`n"
+    $start = -1; $level = 0
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        $m = [regex]::Match($lines[$i], '^(#{1,6})[ \t]+(.*)$')
+        if ($m.Success -and $m.Groups[2].Value.Contains($kw)) { $start = $i; $level = $m.Groups[1].Value.Length; break }
+    }
+    if ($start -lt 0) { return $false }
+    $sec = New-Object System.Collections.Generic.List[string]
+    for ($i = $start + 1; $i -lt $lines.Count; $i++) {
+        $m = [regex]::Match($lines[$i], '^(#{1,6})[ \t]+')
+        if ($m.Success -and $m.Groups[1].Value.Length -le $level) { break }
+        $sec.Add($lines[$i])
+    }
+    $body = $sec.ToArray() -join "`n"
+    $needs = @((ConvertFrom-EvalCodePoints @(0x78BA, 0x5B9A, 0x3057, 0x305F, 0x5185, 0x5BB9)), (ConvertFrom-EvalCodePoints @(0x78BA, 0x8A8D, 0x7D50, 0x679C)), (ConvertFrom-EvalCodePoints @(0x623B, 0x3057, 0x65B9)))
+    foreach ($n in $needs) { if (-not $body.Contains($n)) { return $false } }
+    return $body.Contains('git revert')
+}

@@ -1,0 +1,29 @@
+{
+    "id":  "20261212124154-29570787",
+    "at":  "2026-12-12T12:41:54.8941249+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "phase":  [
+                                  "human-acceptance",
+                                  "finalization"
+                              ],
+                    "担当":  [
+                               "human",
+                               "opus-main"
+                           ],
+                    "次のゲート":  [
+                                  "human-acceptance",
+                                  "none"
+                              ],
+                    "待ち":  [
+                               "人間: Checkpoint 3-acceptance の受け入れテスト結果(CP1#1〜#7 ごとの ACCEPT / REJECT とコメント)",
+                               "-"
+                           ]
+                },
+    "who":  "",
+    "purpose":  "",
+    "phase":  "finalization",
+    "milestone":  "3-acceptance",
+    "checkpoint":  "3-acceptance",
+    "waitKind":  "none"
+}

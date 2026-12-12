@@ -189,6 +189,31 @@ if ($updates.Count -gt 0) {
                 Stop-Refused ('the evaluation plan is incomplete: ' + ((@($evalErrs | Select-Object -First 5)) -join '; ')) "run eval-plan.ps1 -GoalDir `"$GoalDir`" -Stage plan; nothing was written"
             }
         }
+        # Finalization of a goal under the contract needs a valid acceptance record for the current checkpoint.
+        # A conditional-auto record is judged again by acceptance-check.ps1 (a hand-written "ACCEPT" is not enough)
+        # and needs the post report in human-report.md.
+        if ($newPhase -eq 'finalization') {
+            $cp = Get-Field $newState '次のCheckpoint'
+            if (-not $cp -or $cp -eq '-') { $cp = Get-Field $newState 'milestone' }
+            if (-not $cp -or $cp -eq '-') { Stop-Refused 'finalization needs the current checkpoint (state.md 次のCheckpoint / milestone)' 'nothing was written' }
+            $accScript = Join-Path $PSScriptRoot 'acceptance-check.ps1'
+            if (-not (Test-Path -LiteralPath $accScript -PathType Leaf)) { Stop-Refused 'acceptance-check.ps1 not found: the acceptance record cannot be verified' 'nothing was written' }
+            $projectRootA = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $GoalDir))
+            $hostExeA = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+            if (-not (Test-Path -LiteralPath $hostExeA)) { $hostExeA = 'powershell' }
+            $accOut = & $hostExeA -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $accScript -GoalDir $GoalDir -WorkDir $projectRootA -Checkpoint $cp -VerifyAccept 2>&1 | Out-String
+            if ($LASTEXITCODE -ne 0 -or $accOut -notmatch '(?m)^ACCEPT_RECORD: valid\r?$') {
+                $why = @($accOut -split "`r?`n" | Where-Object { $_ -match '^(PROBLEM|REASON): ' } | Select-Object -First 4) -join '; '
+                Stop-Refused ("milestones/$cp/acceptance.md has no valid ACCEPT record: " + $why) 'record the acceptance (human: machine field with answerRef; conditional-auto: acceptance-check.ps1 -RecordAuto); nothing was written'
+            }
+            $accRec = Read-EvalAcceptanceRecord $GoalDir $cp
+            if ($accRec.Mode -ceq 'conditional-auto') {
+                $reportText = Read-TextFile (Join-Path (Join-Path (Join-Path $GoalDir 'milestones') $cp) 'human-report.md')
+                if (-not (Test-EvalPostReport $reportText)) {
+                    Stop-Refused "human-report.md of $cp has no post report section (what was finalized / the AI check results / how to revert with git revert)" 'write the post report first (templates/human-review-report.md); nothing was written'
+                }
+            }
+        }
     }
 
     Write-TextFile $stateFile $newState

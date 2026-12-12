@@ -88,6 +88,7 @@ state.md を読み直す。
 **B-6 Implementation Gate(ゲートFable・新規インスタンス)**
 前提確認: submission.md が存在し、検証証拠と残存未知リストが含まれること。
 評価計画のあるゴールでは、B-6 の前に `eval-run.ps1 -IncludeHoldout` で見せない確認項目を確かめ、run ファイルと holdout の結果(失敗も)を submission に載せる(`references/evaluation.md` 5)。
+評価計画のあるゴールでは、B-6 の依頼文に次を足す(`references/evaluation.md` 7): (1) 比較元として `agreement/<版>/`(合意した Goal Frame・評価計画・見本)を渡し、合意との差を判定させる。(2) 「取り消せない操作の有無は、申告ではなく差分と操作記録から判定せよ」と書き、変更ファイル一覧(git の差分)と submission の「操作記録」を渡す。(3) 判定の最後に JSON フェンスを 1 つだけ出させる: `{ "verdict": "PASS|REVISE|REPLAN|BLOCKED", "agreementDiff": "none|present|unknown", "irreversible": "none|present|unknown", "checkpoint": "<名>", "agreementVersion": <版>, "evidence": [run ファイル…], "evidenceHashes": { "<run ファイル>": "<SHA256>" } }`。判定ファイルは各回 `gate-decision-<連番>.md` と `gate-decision.md` に残す。
 共通契約に従い goal-frame.md + マイルストーン定義 + submission.md + assumptions.md の未検証仮定を渡し、判定観点で「このマイルストーンのゴールを満たし、残存未知が許容可能か」を判定させる。MVPでは、goal-frame.md の「運用で見る懸念」は利用者が許容した未知として扱い、確かめていないことを差し戻しの理由にしないと依頼文に書く。結果を `gate-decision.md` に保存し、`loop-log.ps1 -Who fable` で記録する。
 - PASS + **並行の子**(state.md に `parallel-base:` がある)→ 中間コミットも B-7 も行わず、`references/parallel.md` 3 の `-Pass` へ
 - PASS + **MVPの非Checkpointマイルストーン** → **中間クローズ**: grareco-input.md作成(gate-decision.md / decisions.md の要点)+グラレコ生成(失敗は非ブロック)+グラレコの送り先(下記 Learning 2b。あれば)→ 中間コミット → `loop-log.ps1 -SetMilestone "<次>" -SetGate impl-gate`。文脈メーターの通知「境界リセットの目安を超えている」が出ていれば `-Mark` も付けて**境界リセット**(境界(b))し、人間に `/clear` と「続けて」を頼んでターンを終える。出ていなければ**人間承認なしで次のB-1へ**。次が了承済みの並行の組なら、`-SetMilestone` の代わりに `references/parallel.md` 2。
@@ -99,16 +100,16 @@ state.md を読み直す。
 state.md を読み直す。`templates/human-review-report.md` に従い `human-report.md` を作成する(MVPでは goal-frame.md の運用で見る懸念を 4.5 節へ転記する)。
 - **MVP**: 対象は**前回Checkpoint以降の全マイルストーン**。各マイルストーンの decisions.md を「3.5 判断の内訳」に集約する(Agent仮説HOW・低確信・実装対象外・新しく発見された未知を含む)。
 - **高信頼**: 従来通り対象マイルストーン単体。
-受け入れテスト手順は人間が1回のテストで確認できる具体性で書く。受け入れテストの証拠にスクショや画像を含める場合、Opus は画像を Read せず、パスを human-report.md に書く(人間に見せるなら SendUserFile)。
+評価計画のあるゴールは、受け入れを省く場合も作り、型は AI が確かめ済みの点と結果 / 人間に見てほしい点(固定 ID)/ 見せない確認項目 / 事後報告(`references/evaluation.md` 6)。受け入れテスト手順は人間が1回のテストで確認できる具体性で書く。受け入れテストの証拠にスクショや画像を含める場合、Opus は画像を Read せず、パスを human-report.md に書く(人間に見せるなら SendUserFile)。
 
 **B-8 Human Acceptance(人間)**
-human-report.md を人間に提示し、受け入れテストを依頼する(MVPはCheckpoint単位)。提示してターンを終える前に**境界(a)**: `loop-log.ps1 -SetWait "Checkpoint <n> の受け入れテスト結果(ACCEPT / REJECT とコメント)" -Mark` を行い、依頼文の末尾に `/clear` と「続けて」を添える。結果を `acceptance.md` に記録する(ACCEPT / REJECT + コメント)。**フィードバックから新たに発見された未知・要望は assumptions.md に追記する**(次ループの入力)。ACCEPT の場合は `loop-log.ps1 -SetPhase finalization -Clear 待ち` にする。
+評価計画のあるゴールは、まず `acceptance-check.ps1 -Check` で `ROUTE: AUTO` かを確かめる(`references/evaluation.md` 7。HUMAN なら理由の点だけを依頼に載せ、AUTO なら `-RecordAuto` で待ちを置かず B-10 へ)。human-report.md を人間に提示し、受け入れテストを依頼する(MVPはCheckpoint単位)。提示してターンを終える前に**境界(a)**: `loop-log.ps1 -SetWait "Checkpoint <n> の受け入れテスト結果(ACCEPT / REJECT とコメント)" -Mark` を行い、依頼文の末尾に `/clear` と「続けて」を添える。結果を `acceptance.md` に記録する(ACCEPT / REJECT + コメント)。**フィードバックから新たに発見された未知・要望は assumptions.md に追記する**(次ループの入力)。ACCEPT の場合は `loop-log.ps1 -SetPhase finalization -Clear 待ち` にする。
 
 **B-9 REJECT処理(Fable)**
 REJECTの場合、Agentツール(model: fable、新規インスタンス)に goal-frame.md + human-report.md + REJECT理由を渡し、戻り先(タスク修正 / **Checkpoint配下の任意マイルストーン** / マイルストーン再計画 / ゴール再確認)を決定させる。REJECT理由から発見された未知は assumptions.md に追記する。REJECT 理由の原因調査(どこで何が起きたか)はスカウト(`bin/scout.ps1`)に投げ、戻り先の決定はゲートFableに委ねる。決定に従い該当フェーズへ戻り、戻り先に応じて state.md を更新する(`loop-log.ps1 -SetPhase … -SetMilestone …`)。`loop-log.ps1 -Who fable` で記録する。
 
 **B-10 確定処理(Opus)**
-acceptance.md に ACCEPT があることを確認してから、Checkpoint範囲(前回Checkpoint以降の中間コミットを含む)を確定として扱い、未コミット分を確定コミットする。`loop-log.ps1 -SetPhase learning` にする。
+評価計画のあるゴールは、B-10 の直前にも `acceptance.md` の有効性(`loop-log.ps1 -SetPhase finalization` の入口検査と同じ)を確かめ、確定コミット後の main へのマージは `--no-ff`・push なし・戻し方は事後報告に書く(`references/evaluation.md` 7、あとで見つかった問題は 8)。acceptance.md に ACCEPT があることを確認してから、Checkpoint範囲(前回Checkpoint以降の中間コミットを含む)を確定として扱い、未コミット分を確定コミットする。`loop-log.ps1 -SetPhase learning` にする。
 
 ## Learning フェーズ
 
