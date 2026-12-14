@@ -1,0 +1,14 @@
+{
+    "id":  "20261212180039-36765140",
+    "at":  "2026-12-12T18:00:39.6555678+09:00",
+    "kind":  "call",
+    "changes":  {
+
+                },
+    "who":  "fable",
+    "purpose":  "B-6 4-mock-bon (PASS)",
+    "phase":  "human-acceptance",
+    "milestone":  "4-mock-bon",
+    "checkpoint":  "4-mock-bon",
+    "waitKind":  "none"
+}

@@ -1,0 +1,25 @@
+{
+    "id":  "20261212180039-08150245",
+    "at":  "2026-12-12T18:00:39.5792081+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "phase":  [
+                                  "milestone-implementation",
+                                  "human-acceptance"
+                              ],
+                    "担当":  [
+                               "fable",
+                               "opus-main"
+                           ],
+                    "次のゲート":  [
+                                  "impl-gate",
+                                  "human-acceptance"
+                              ]
+                },
+    "who":  "fable",
+    "purpose":  "B-6 4-mock-bon (PASS)",
+    "phase":  "human-acceptance",
+    "milestone":  "4-mock-bon",
+    "checkpoint":  "4-mock-bon",
+    "waitKind":  "none"
+}

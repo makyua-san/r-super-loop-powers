@@ -192,6 +192,19 @@ function Test-EvalPlan($Plan, [string]$Stage = 'plan', [string]$Milestone = '') 
         elseif ([string]$mk.status -eq 'required') {
             if (-not ((Test-EpHas $mk 'target') -and (Test-EpText $mk.target))) { $e.Add('mock.target: required when mock.status is required') }
             if ((Test-EpHas $mk 'artifacts') -and -not (Test-EpArray $mk.artifacts)) { $e.Add('mock.artifacts: must be an array') }
+            elseif (Test-EpHas $mk 'artifacts') {
+                # Each element is {path, sha256} (the hash of the confirmed version). A bare path string is the old
+                # form: it is still read at the plan stage (existing records), but the implementation stage needs the hash.
+                $ai = 0
+                foreach ($a in $mk.artifacts) {
+                    $aw = "mock.artifacts[$ai]"; $ai++
+                    if ($a -is [string]) { if (-not $a.Trim()) { $e.Add("${aw}: must be {path, sha256}") }; continue }
+                    if ($a -isnot [System.Management.Automation.PSCustomObject]) { $e.Add("${aw}: must be {path, sha256}"); continue }
+                    if (-not ((Test-EpHas $a 'path') -and (Test-EpText $a.path))) { $e.Add("${aw}.path: must be a non-empty string") }
+                    if (-not (Test-EpHas $a 'sha256')) { $e.Add("${aw}.sha256: missing (the hash of the confirmed version)") }
+                    elseif ($a.sha256 -isnot [string]) { $e.Add("${aw}.sha256: must be a string") }
+                }
+            }
             if ($Stage -eq 'implementation' -and -not ((Test-EpHas $mk 'confirmedRef') -and (Test-EpText $mk.confirmedRef))) { $e.Add('mock.confirmedRef: the mock must be confirmed with the human before implementation') }
         } else {
             if (-not ((Test-EpHas $mk 'reason') -and (Test-EpText $mk.reason))) { $e.Add('mock.reason: required when mock.status is not-applicable') }
@@ -271,6 +284,105 @@ function Test-EvalPlan($Plan, [string]$Stage = 'plan', [string]$Milestone = '') 
     return $e.ToArray()
 }
 
+# The project root a goal folder belongs to (<root>\docs\r-super-loop-powers\<slug>), '' when the path does not look so.
+function Get-EvalProjectRootOfGoal([string]$GoalDir) {
+    $p = ($GoalDir.TrimEnd('\', '/')) -replace '\\', '/'
+    $m = [regex]::Match($p, '^(.+)/docs/r-super-loop-powers/[^/]+$')
+    if ($m.Success) { return ($m.Groups[1].Value -replace '/', '\') }
+    return ''
+}
+
+# True when hearing-log.md of the goal has a round heading ("## <round word> <n>") for the round the reference names
+# (a text such as "<round word> 3" or "hearing-log round 3": the number after the word round / the Japanese word).
+# A reference without a round number never passes. The round word in Japanese is built from code points (ASCII file).
+function Test-EvalHearingRound([string]$GoalDir, [string]$Ref) {
+    if (-not $Ref) { return $false }
+    $jp = ConvertFrom-EvalCodePoints @(0x30E9, 0x30A6, 0x30F3, 0x30C9)
+    $word = '(?:' + $jp + '|round)'
+    $m = [regex]::Match($Ref, '(?i)' + $word + '[ \t]*[#:]?[ \t]*(\d+)')
+    if (-not $m.Success) { return $false }
+    $n = [int]$m.Groups[1].Value
+    $text = Read-TextFile (Join-Path $GoalDir 'hearing-log.md')
+    if (-not $text) { return $false }
+    return [regex]::IsMatch($text, '(?im)^#{2,6}[ \t]+' + $word + '[ \t]*0*' + $n + '(?!\d)')
+}
+
+# The body of the hearing-log round the reference names: from its round heading up to the next round heading or the next
+# "#" / "##" heading. $null when the reference names no existing round.
+function Get-EvalHearingRoundBody([string]$GoalDir, [string]$Ref) {
+    if (-not $Ref) { return $null }
+    $jp = ConvertFrom-EvalCodePoints @(0x30E9, 0x30A6, 0x30F3, 0x30C9)
+    $word = '(?:' + $jp + '|round)'
+    $m = [regex]::Match($Ref, '(?i)' + $word + '[ \t]*[#:]?[ \t]*(\d+)')
+    if (-not $m.Success) { return $null }
+    $n = [int]$m.Groups[1].Value
+    $text = Read-TextFile (Join-Path $GoalDir 'hearing-log.md')
+    if (-not $text) { return $null }
+    $head = '(?i)^#{2,6}[ \t]+' + $word + '[ \t]*0*' + $n + '(?!\d)'
+    $anyRound = '(?i)^#{2,6}[ \t]+' + $word + '[ \t]*\d'
+    $inRound = $false
+    $body = New-Object System.Text.StringBuilder
+    foreach ($line in ($text -split "\r?\n")) {
+        if (-not $inRound) {
+            if ($line -match $head) { $inRound = $true }
+            continue
+        }
+        if ($line -match $anyRound -or $line -match '^#{1,2}[ \t]') { break }
+        [void]$body.AppendLine($line)
+    }
+    if (-not $inRound) { return $null }
+    return $body.ToString()
+}
+
+# Implementation stage, mock.status = required: the artifacts are {path, sha256} of the confirmed version and the files
+# still have that hash (a mock that changed after the human confirmed it is not confirmed any more), and confirmedRef
+# names a round that exists in hearing-log.md. Whether the human really approved is judged by the gate, not here.
+function Test-EvalMockImplementation($Plan, [string]$GoalDir, [string]$WorkDir = '') {
+    $e = New-Object System.Collections.Generic.List[string]
+    $mk = Get-EvalProp $Plan 'mock'
+    if ($mk -isnot [System.Management.Automation.PSCustomObject]) { return @() }
+    if ([string](Get-EvalProp $mk 'status') -ne 'required') { return @() }
+    if (-not $WorkDir) { $WorkDir = Get-EvalProjectRootOfGoal $GoalDir }
+    $arts = Get-EvalRawProp $mk 'artifacts'
+    if ($arts -isnot [System.Array] -or $arts.Count -eq 0) {
+        $e.Add('mock.artifacts: a required mock needs at least one {path, sha256} (the confirmed version)')
+    } else {
+        $i = 0
+        foreach ($a in $arts) {
+            $w = "mock.artifacts[$i]"; $i++
+            if ($a -isnot [System.Management.Automation.PSCustomObject]) { $e.Add("${w}: must be {path, sha256} (a bare path has no hash of the confirmed version)"); continue }
+            $path = [string](Get-EvalProp $a 'path')
+            $sha = [string](Get-EvalProp $a 'sha256')
+            if (-not $path.Trim()) { $e.Add("${w}.path: must be a non-empty string"); continue }
+            if ($sha -notmatch '^[0-9a-fA-F]{64}$') { $e.Add("${w}.sha256: must be the 64-digit SHA256 of the confirmed file"); continue }
+            $full = Resolve-EvalMockArtifact $path $GoalDir $WorkDir
+            if (-not $full) { $e.Add("${w}: mock file not found: $path"); continue }
+            if ((Get-FileHashHex $full) -ne $sha.ToLowerInvariant()) {
+                $e.Add("${w}: mock-artifact-changed: $path differs from the confirmed version (sha256); confirm the mock again with the human, record a new hearing-log round in confirmedRef and then update sha256")
+            }
+        }
+    }
+    $ref = [string](Get-EvalProp $mk 'confirmedRef')
+    if ($ref.Trim() -and -not (Test-EvalHearingRound $GoalDir $ref)) {
+        $e.Add("mock.confirmedRef: no round heading in hearing-log.md matches '$ref' (the reference must point at a recorded hearing-log round)")
+    } elseif ($ref.Trim() -and $arts -is [System.Array]) {
+        # the confirmation record must carry the fingerprint of the mock as it is now (a stale round cannot be reused)
+        $body = Get-EvalHearingRoundBody $GoalDir $ref
+        if ($null -ne $body) {
+            $bodyLower = $body.ToLowerInvariant()
+            foreach ($a in $arts) {
+                if ($a -isnot [System.Management.Automation.PSCustomObject]) { continue }
+                $sha = [string](Get-EvalProp $a 'sha256')
+                if ($sha -notmatch '^[0-9a-fA-F]{64}$') { continue }
+                if (-not $bodyLower.Contains($sha.ToLowerInvariant())) {
+                    $e.Add("mock.confirmedRef: mock-confirmation-stale: the hearing-log round '$ref' does not record the current SHA256 of $([string](Get-EvalProp $a 'path')); show the mock to the human again, write the mock path and its SHA256 in a new round and point confirmedRef at it")
+                }
+            }
+        }
+    }
+    return $e.ToArray()
+}
+
 # Read + structural check + (implementation) the probe evidence files. This is the one place that every
 # entry point calls, so the checks are not copied around. Returns string[] (empty = pass).
 function Get-EvalPlanErrors([string]$GoalDir, [string]$Stage, [string]$Milestone) {
@@ -279,6 +391,7 @@ function Get-EvalPlanErrors([string]$GoalDir, [string]$Stage, [string]$Milestone
     $errs = @(Test-EvalPlan $r.Plan $Stage $Milestone)
     if ($Stage -ne 'implementation') { return $errs }
     $plan = $r.Plan
+    $errs += @(Test-EvalMockImplementation $plan $GoalDir)
     if (-not ((Test-EpHas $plan 'milestones') -and $plan.milestones -is [System.Management.Automation.PSCustomObject] -and $Milestone)) { return $errs }
     $mp = $plan.milestones.PSObject.Properties[$Milestone]
     if ($null -eq $mp -or $mp.Value -isnot [System.Management.Automation.PSCustomObject] -or -not (Test-EpHas $mp.Value 'environment') -or -not (Test-EpArray $mp.Value.environment)) { return $errs }
@@ -793,10 +906,12 @@ function Get-EvalAgreementHashes($Plan, [string]$GoalDir, [string]$WorkDir) {
     $arts = @()
     foreach ($a in @(Get-EvalProp $mock 'artifacts')) {
         if ($null -eq $a) { continue }
-        $full = Resolve-EvalMockArtifact ([string]$a) $GoalDir $WorkDir
+        $ap = [string]$a
+        if ($a -is [System.Management.Automation.PSCustomObject]) { $ap = [string](Get-EvalProp $a 'path') }
+        $full = Resolve-EvalMockArtifact $ap $GoalDir $WorkDir
         $sha = 'missing'
         if ($full) { $sha = Get-FileHashHex $full }
-        $arts += [ordered]@{ path = [string]$a; sha256 = $sha }
+        $arts += [ordered]@{ path = $ap; sha256 = $sha }
     }
     $h['mock'] = Get-StringHashHex (ConvertTo-EvalCanonJson ([ordered]@{ status = [string](Get-EvalProp $mock 'status'); target = [string](Get-EvalProp $mock 'target'); artifacts = $arts }))
     $hrKeys = @()

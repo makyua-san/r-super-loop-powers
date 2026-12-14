@@ -1,0 +1,14 @@
+{
+    "id":  "20261213141748-83511120",
+    "at":  "2026-12-13T14:17:48.1977656+09:00",
+    "kind":  "call",
+    "changes":  {
+
+                },
+    "who":  "sonnet-builder",
+    "purpose":  "B-2 m4-impl-4 (CP2#4 mock reconfirm + CP2#1 template)",
+    "phase":  "milestone-implementation",
+    "milestone":  "4-mock-bon",
+    "checkpoint":  "4-mock-bon",
+    "waitKind":  "none"
+}

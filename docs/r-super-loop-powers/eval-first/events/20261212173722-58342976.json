@@ -1,0 +1,17 @@
+{
+    "id":  "20261212173722-58342976",
+    "at":  "2026-12-12T17:37:22.3331954+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "担当":  [
+                               "sonnet-builder",
+                               "opus-main"
+                           ]
+                },
+    "who":  "sonnet-builder",
+    "purpose":  "B-2 m4-impl-3",
+    "phase":  "milestone-implementation",
+    "milestone":  "4-mock-bon",
+    "checkpoint":  "4-mock-bon",
+    "waitKind":  "none"
+}

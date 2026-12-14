@@ -1,0 +1,17 @@
+{
+    "id":  "20261213134151-12361158",
+    "at":  "2026-12-13T13:41:51.4962165+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "待ち":  [
+                               "人間: 区切り 2(CP2)の受け入れ(CP2#1〜#4 それぞれ ACCEPT / REJECT とコメント)。依頼は milestones/4-mock-bon/human-report.md(ラウンド 13 の指摘で背景入りに書き直し済み)。回答を hearing-log ラウンド 14 と acceptance.md に記録。CP2#1 が ACCEPT なら型(templates/human-review-report.md)に背景節と各点の理由を足す再委譲 m4-impl-4 → 全テスト → B-10 確定 → Learning",
+                               "人間: CP2#4(見本を変えたときの確かめ直しを運用で見る懸念に回してよいか)の ACCEPT / REJECT。CP2#1〜#3 は ACCEPT 済み(ラウンド 14)。回答をラウンド 14 に追記し acceptance.md → 型に背景節と各点の理由を足す再委譲 m4-impl-4 → 全テスト → B-10 確定 → Learning"
+                           ]
+                },
+    "who":  "",
+    "purpose":  "",
+    "phase":  "human-acceptance",
+    "milestone":  "4-mock-bon",
+    "checkpoint":  "4-mock-bon",
+    "waitKind":  "human"
+}

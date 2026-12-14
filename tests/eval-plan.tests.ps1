@@ -31,6 +31,11 @@ function Test-Ok($R) { return ($R.Code -eq 0 -and $R.Out -match '(?m)^STATUS: OK
 $tplText = [IO.File]::ReadAllText($template, $utf8)
 $m = [regex]::Match($tplText, '(?ms)^```json[ \t]*\r?\n(.*?)^```[ \t]*\r?$')
 $sampleJson = $m.Groups[1].Value
+function Get-Sha([string]$Text) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    return (($sha.ComputeHash($utf8.GetBytes($Text)) | ForEach-Object { $_.ToString('x2') }) -join '')
+}
+function Get-RoundWord { return (-join ([char[]]@(0x30E9, 0x30A6, 0x30F3, 0x30C9))) }
 function New-Plan { return ($sampleJson | ConvertFrom-Json) }
 function ConvertTo-PlanText($Plan) { return ($Plan | ConvertTo-Json -Depth 12) }
 
@@ -148,7 +153,7 @@ Check 'assumption-needs-checkedAt' (Test-Incomplete $r 'assumptions\[0\]\.checke
 $p = New-Plan; $p.mock.reason = ''
 $r = Invoke-Plan (New-Goal (ConvertTo-PlanText $p)) @('-Stage', 'plan')
 Check 'mock-na-needs-reason' (Test-Incomplete $r 'mock\.reason') $r.Out
-$p = New-Plan; $p.mock.status = 'required'; $p.mock.target = 'the report layout'; $p.mock.artifacts = @('mock/report.txt'); $p.mock.reason = ''
+$p = New-Plan; $p.mock.status = 'required'; $p.mock.target = 'the report layout'; $p.mock.artifacts = @([pscustomobject]@{ path = 'mock/report.txt'; sha256 = (Get-Sha 'mock v1') }); $p.mock.reason = ''
 $r = Invoke-Plan (New-Goal (ConvertTo-PlanText $p)) @('-Stage', 'plan')
 Check 'mock-required-ok-at-plan-stage' (Test-Ok $r) $r.Out
 
@@ -197,16 +202,98 @@ $r = Invoke-Plan $g @('-Stage', 'implementation', '-Milestone', '1-count-lines')
 Check 'ready-needs-probeRef' (Test-Incomplete $r 'probeRef') $r.Out
 
 $p = New-Plan; $p.environment[0].status = 'ready'; $p.environment[0].probeRef = 'eval-runs/probe-E1.json'
-$p.mock.status = 'required'; $p.mock.target = 'the report layout'; $p.mock.artifacts = @('mock/report.txt'); $p.mock.confirmedRef = ''
+$p.mock.status = 'required'; $p.mock.target = 'the report layout'; $p.mock.confirmedRef = ''
+$p.mock.artifacts = @([pscustomobject]@{ path = 'mock/report.txt'; sha256 = (Get-Sha 'mock v1') })
 $g = New-Goal (ConvertTo-PlanText $p)
 Add-Evidence $g $p 'E1' $null
+W (Join-Path $g 'mock\report.txt') 'mock v1'
 $r = Invoke-Plan $g @('-Stage', 'implementation', '-Milestone', '1-count-lines')
 Check 'mock-required-unconfirmed' (Test-Incomplete $r 'mock\.confirmedRef') $r.Out
 $p.mock.confirmedRef = 'hearing-log round 3'
 $g = New-Goal (ConvertTo-PlanText $p)
 Add-Evidence $g $p 'E1' $null
+W (Join-Path $g 'mock\report.txt') 'mock v1'
+$r = Invoke-Plan $g @('-Stage', 'implementation', '-Milestone', '1-count-lines')
+Check 'mock-confirmedRef-without-round' (Test-Incomplete $r 'mock\.confirmedRef: no round heading') $r.Out
+W (Join-Path $g 'hearing-log.md') "# Hearing Log`n`n## $(Get-RoundWord) 2 - x`n`n- a`n"
+$r = Invoke-Plan $g @('-Stage', 'implementation', '-Milestone', '1-count-lines')
+Check 'mock-confirmedRef-other-round' (Test-Incomplete $r 'mock\.confirmedRef: no round heading') $r.Out
+W (Join-Path $g 'hearing-log.md') "# Hearing Log`n`n## $(Get-RoundWord) 3 - x`n`n- a`n"
+$r = Invoke-Plan $g @('-Stage', 'implementation', '-Milestone', '1-count-lines')
+Check 'mock-confirmation-without-fingerprint-stale' (Test-Incomplete $r 'mock-confirmation-stale') $r.Out
+$shaV1 = Get-Sha 'mock v1'
+W (Join-Path $g 'hearing-log.md') "# Hearing Log`n`n## $(Get-RoundWord) 3 - x`n`n- confirmed mock/report.txt $($shaV1.ToUpperInvariant())`n"
 $r = Invoke-Plan $g @('-Stage', 'implementation', '-Milestone', '1-count-lines')
 Check 'mock-required-confirmed-ok' (Test-Ok $r) $r.Out
+# a round number inside prose (not a heading) is not a round
+W (Join-Path $g 'hearing-log.md') "# Hearing Log`n`nsee round 3 later`n"
+$r = Invoke-Plan $g @('-Stage', 'implementation', '-Milestone', '1-count-lines')
+Check 'mock-confirmedRef-prose-only' (Test-Incomplete $r 'mock\.confirmedRef: no round heading') $r.Out
+W (Join-Path $g 'hearing-log.md') "# Hearing Log`n`n## $(Get-RoundWord) 3 - x`n`n- confirmed $shaV1`n"
+# the mock changed after the human confirmed it
+W (Join-Path $g 'mock\report.txt') 'mock v2'
+$r = Invoke-Plan $g @('-Stage', 'implementation', '-Milestone', '1-count-lines')
+Check 'mock-artifact-changed' (Test-Incomplete $r 'mock-artifact-changed') $r.Out
+Check 'mock-artifact-changed-plan-stage-ok' (Test-Ok (Invoke-Plan $g @('-Stage', 'plan'))) 'the plan stage does not read the files'
+Remove-Item -LiteralPath (Join-Path $g 'mock\report.txt') -Force
+$r = Invoke-Plan $g @('-Stage', 'implementation', '-Milestone', '1-count-lines')
+Check 'mock-artifact-missing' (Test-Incomplete $r 'mock file not found') $r.Out
+
+# the mock was fixed after the confirmation: only the sha256 is rewritten, confirmedRef stays on the old round
+$shaV2 = Get-Sha 'mock v2'
+$pf = New-Plan; $pf.environment[0].status = 'ready'; $pf.environment[0].probeRef = 'eval-runs/probe-E1.json'
+$pf.mock.status = 'required'; $pf.mock.target = 'the report layout'; $pf.mock.confirmedRef = 'hearing-log round 3'
+$pf.mock.artifacts = @([pscustomobject]@{ path = 'mock/report.txt'; sha256 = $shaV2 })
+$g = New-Goal (ConvertTo-PlanText $pf)
+Add-Evidence $g $pf 'E1' $null
+W (Join-Path $g 'mock\report.txt') 'mock v2'
+W (Join-Path $g 'hearing-log.md') "# Hearing Log`n`n## $(Get-RoundWord) 3 - x`n`n- confirmed mock/report.txt $shaV1`n"
+$r = Invoke-Plan $g @('-Stage', 'implementation', '-Milestone', '1-count-lines')
+Check 'mock-confirmation-stale-sha-rewritten-only' (Test-Incomplete $r 'mock-confirmation-stale') $r.Out
+# (d) the new fingerprint is only in another round, not in the round confirmedRef points at
+W (Join-Path $g 'hearing-log.md') "# Hearing Log`n`n## $(Get-RoundWord) 3 - x`n`n- confirmed $shaV1`n`n## $(Get-RoundWord) 4 - y`n`n- confirmed $shaV2`n`n## $(Get-RoundWord) 5 - z`n`n- later`n"
+$r = Invoke-Plan $g @('-Stage', 'implementation', '-Milestone', '1-count-lines')
+Check 'mock-confirmation-fingerprint-in-other-round' (Test-Incomplete $r 'mock-confirmation-stale') $r.Out
+# a fingerprint under a later heading of the same round (### sub-heading) still counts
+$pf.mock.confirmedRef = 'hearing-log round 4'
+$g2 = New-Goal (ConvertTo-PlanText $pf)
+Add-Evidence $g2 $pf 'E1' $null
+W (Join-Path $g2 'mock\report.txt') 'mock v2'
+W (Join-Path $g2 'hearing-log.md') "# Hearing Log`n`n## $(Get-RoundWord) 3 - x`n`n- confirmed $shaV1`n`n## $(Get-RoundWord) 4 - y`n`n### sub`n- confirmed $shaV2`n"
+$r = Invoke-Plan $g2 @('-Stage', 'implementation', '-Milestone', '1-count-lines')
+Check 'mock-confirmation-new-round-ok' (Test-Ok $r) $r.Out
+# a new round with the new fingerprint and confirmedRef pointing at it passes
+W (Join-Path $g 'hearing-log.md') "# Hearing Log`n`n## $(Get-RoundWord) 3 - x`n`n- confirmed $shaV1`n`n## $(Get-RoundWord) 4 - y`n`n- confirmed $shaV2`n"
+$pf.mock.confirmedRef = 'hearing-log round 4'
+W (Join-Path $g 'eval-plan.md') ("# plan`n`n$fence" + "json`n$(ConvertTo-PlanText $pf)`n$fence`n")
+$r = Invoke-Plan $g @('-Stage', 'implementation', '-Milestone', '1-count-lines')
+Check 'mock-confirmation-new-round-points-ok' (Test-Ok $r) $r.Out
+# a bare path string has no hash of the confirmed version
+$p3 = New-Plan; $p3.environment[0].status = 'ready'; $p3.environment[0].probeRef = 'eval-runs/probe-E1.json'
+$p3.mock.status = 'required'; $p3.mock.target = 'the report layout'; $p3.mock.artifacts = @('mock/report.txt'); $p3.mock.confirmedRef = 'hearing-log round 3'
+$g = New-Goal (ConvertTo-PlanText $p3)
+Add-Evidence $g $p3 'E1' $null
+W (Join-Path $g 'hearing-log.md') "# Hearing Log`n`n## $(Get-RoundWord) 3 - x`n"
+W (Join-Path $g 'mock\report.txt') 'mock v1'
+$r = Invoke-Plan $g @('-Stage', 'implementation', '-Milestone', '1-count-lines')
+Check 'mock-artifact-bare-path-rejected' (Test-Incomplete $r 'mock\.artifacts\[0\]') $r.Out
+# object element without sha256 / empty artifacts
+$p4 = New-Plan; $p4.mock.status = 'required'; $p4.mock.target = 'x'; $p4.mock.artifacts = @([pscustomobject]@{ path = 'mock/report.txt' })
+$r = Invoke-Plan (New-Goal (ConvertTo-PlanText $p4)) @('-Stage', 'plan')
+Check 'mock-artifact-needs-sha256' (Test-Incomplete $r 'mock\.artifacts\[0\]\.sha256') $r.Out
+$p5 = New-Plan; $p5.environment[0].status = 'ready'; $p5.environment[0].probeRef = 'eval-runs/probe-E1.json'
+$p5.mock.status = 'required'; $p5.mock.target = 'x'; $p5.mock.artifacts = @(); $p5.mock.confirmedRef = 'hearing-log round 3'
+$g = New-Goal (ConvertTo-PlanText $p5)
+Add-Evidence $g $p5 'E1' $null
+W (Join-Path $g 'hearing-log.md') "# Hearing Log`n`n## $(Get-RoundWord) 3 - x`n"
+$r = Invoke-Plan $g @('-Stage', 'implementation', '-Milestone', '1-count-lines')
+Check 'mock-required-needs-artifact' (Test-Incomplete $r 'mock\.artifacts') $r.Out
+# not-applicable with a reason still passes at the implementation stage (no screen, no mock needed)
+$p6 = New-Plan; $p6.environment[0].status = 'ready'; $p6.environment[0].probeRef = 'eval-runs/probe-E1.json'
+$g = New-Goal (ConvertTo-PlanText $p6)
+Add-Evidence $g $p6 'E1' $null
+$r = Invoke-Plan $g @('-Stage', 'implementation', '-Milestone', '1-count-lines')
+Check 'mock-not-applicable-ok-at-implementation' (Test-Ok $r) $r.Out
 
 # --- the contract -------------------------------------------------------------------
 $r = Invoke-Plan (New-Goal '{}' -NoContract -NoPlanFile) @('-Stage', 'plan')

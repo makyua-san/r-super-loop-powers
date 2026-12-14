@@ -1,0 +1,19 @@
+{
+    "label":  "m4-impl-4",
+    "at":  "2026-12-13T14:17:47.3071521+09:00",
+    "status":  "OK",
+    "milestone":  "4-mock-bon",
+    "changedFiles":  [
+                         "skills-codex/r-super-loop-powers/templates/eval-plan.md",
+                         "skills-codex/r-super-loop-powers/templates/hearing-log.md",
+                         "skills-codex/r-super-loop-powers/templates/human-review-report.md",
+                         "skills/r-super-loop-powers/bin/eval-common.ps1",
+                         "skills/r-super-loop-powers/references/evaluation.md",
+                         "skills/r-super-loop-powers/templates/eval-plan.md",
+                         "skills/r-super-loop-powers/templates/hearing-log.md",
+                         "skills/r-super-loop-powers/templates/human-review-report.md",
+                         "tests/eval-plan.tests.ps1",
+                         "tests/impl-check.tests.ps1",
+                         "tests/skill-layout.tests.ps1"
+                     ]
+}

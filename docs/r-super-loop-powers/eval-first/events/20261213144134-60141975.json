@@ -1,0 +1,21 @@
+{
+    "id":  "20261213144134-60141975",
+    "at":  "2026-12-13T14:41:34.0543269+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "担当":  [
+                               "opus-main",
+                               "human"
+                           ],
+                    "待ち":  [
+                               "-",
+                               "人間: CP2#4 再確認(見本を直したあとの確かめ直しを機械で止める仕組み。記録のつじつままでを機械が保証)の ACCEPT / REJECT。CP2#1〜#3 は ACCEPT 済み。m4-impl-4 で修正済み・B-6 2 回目 PASS。ACCEPT なら hearing-log ラウンド 15 に記録 → acceptance.md を ACCEPT に更新 → B-10 確定 → Learning"
+                           ]
+                },
+    "who":  "",
+    "purpose":  "",
+    "phase":  "human-acceptance",
+    "milestone":  "4-mock-bon",
+    "checkpoint":  "4-mock-bon",
+    "waitKind":  "human"
+}

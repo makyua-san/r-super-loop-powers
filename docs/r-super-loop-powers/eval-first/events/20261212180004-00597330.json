@@ -1,0 +1,17 @@
+{
+    "id":  "20261212180004-00597330",
+    "at":  "2026-12-12T18:00:04.5054494+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "担当":  [
+                               "opus-main",
+                               "fable"
+                           ]
+                },
+    "who":  "",
+    "purpose":  "",
+    "phase":  "milestone-implementation",
+    "milestone":  "4-mock-bon",
+    "checkpoint":  "4-mock-bon",
+    "waitKind":  "none"
+}

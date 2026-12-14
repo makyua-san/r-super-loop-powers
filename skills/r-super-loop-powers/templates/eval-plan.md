@@ -11,7 +11,7 @@
 - `environment[]`: 確認に要る環境。`prepare` は準備、`probe` は疎通確認、`status` は `planned`(未準備)か `ready`(疎通確認済み)、`needsHuman` は準備に人間の確認が要るか(否定リストに触れる準備は true)、`probeRef` は疎通確認の記録ファイル(goal 直下からの相対パス。`ready` にするときに必須)。
 - `stop`: 止める条件。`minGain`(これ未満の改善は停滞)、`plateauRuns`(停滞が続いたら止める回数)、`maxTrials`(試行の上限)。
 - `humanReview`: Checkpoint ごとに人間に見てほしい点の一覧。無いときは明示的に `[]`(キー自体は必須)。
-- `mock`: 見本。`status` は `required`(画面・CLI 出力・レポート・AI の出力例など)か `not-applicable`。`required` は `target` と `artifacts[]` を書き、人間に確かめた記録を `confirmedRef` に書く。`not-applicable` は `reason` が要る。
+- `mock`: 見本。`status` は `required`(画面・CLI 出力・レポート・AI の出力例など)か `not-applicable`。`required` は `target` と `artifacts[]`(要素は `{"path": "相対パス", "sha256": "確認した版の SHA256(64 桁)"}`)を書き、人間に確かめた hearing-log のラウンドを `confirmedRef` に書く(実在するラウンドでなければ通らない。そのラウンドの本文に確かめた見本のパスと各 `sha256` の 64 桁を書く。書かれていなければ `mock-confirmation-stale` で止まる。見本を直したら新しいラウンドとハッシュが要る)。`not-applicable` は `reason` が要る。
 - `holdout[]`(任意): 実装役に見せない確認項目。`id` / `path`(goal 直下からの相対パスの検査用 `.ps1`。例 `evaluation/holdout/h1.ps1`。exit 0 で合格、対応する `criterion` の `timeoutSec` を引き継ぐ)/ `criterion`(対応する基準の ID)。
 - `milestones`: マイルストーン名(`<n>-<名前>`)ごとに、使う `criteria` の ID・`environment` の ID・宣言する `operations`(否定リストに触れうる操作。無ければ `[]`)。
 

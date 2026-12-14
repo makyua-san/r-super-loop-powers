@@ -1,0 +1,33 @@
+{
+    "id":  "20261212125033-11331820",
+    "at":  "2026-12-12T12:50:33.9683628+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "phase":  [
+                                  "learning",
+                                  "milestone-implementation"
+                              ],
+                    "milestone":  [
+                                      "3-acceptance",
+                                      "4-mock-bon"
+                                  ],
+                    "次のCheckpoint":  [
+                                         "3-acceptance",
+                                         "4-mock-bon"
+                                     ],
+                    "担当":  [
+                               "opus-main",
+                               "opus-main"
+                           ],
+                    "次のゲート":  [
+                                  "none",
+                                  "impl-gate"
+                              ]
+                },
+    "who":  "",
+    "purpose":  "",
+    "phase":  "milestone-implementation",
+    "milestone":  "4-mock-bon",
+    "checkpoint":  "4-mock-bon",
+    "waitKind":  "none"
+}

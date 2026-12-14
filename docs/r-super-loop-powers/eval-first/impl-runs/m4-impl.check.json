@@ -1,0 +1,17 @@
+{
+    "label":  "m4-impl",
+    "at":  "2026-12-12T16:06:25.4722713+09:00",
+    "status":  "OK",
+    "milestone":  "4-mock-bon",
+    "changedFiles":  [
+                         "skills-codex/r-super-loop-powers/templates/eval-plan.md",
+                         "skills/r-super-loop-powers/bin/eval-common.ps1",
+                         "skills/r-super-loop-powers/references/evaluation.md",
+                         "skills/r-super-loop-powers/references/hearing.md",
+                         "skills/r-super-loop-powers/references/workflow-a.md",
+                         "skills/r-super-loop-powers/templates/eval-plan.md",
+                         "tests/eval-plan.tests.ps1",
+                         "skills/r-super-loop-powers/bin/best-of-n.ps1",
+                         "tests/best-of-n.tests.ps1"
+                     ]
+}

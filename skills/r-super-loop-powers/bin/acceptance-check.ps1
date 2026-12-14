@@ -370,16 +370,23 @@ try {
         if (-not (Test-Path -LiteralPath $gf -PathType Leaf)) { Stop-Acc 'REFUSED' 'goal-frame.md not found (the agreement includes the Goal Frame)' '' }
         $plan = (Read-EvalPlan $GoalDir).Plan
         $hashes = Get-EvalAgreementHashes $plan $GoalDir $WorkDir
+        # Resolve every mock artifact first ({path, sha256} or an old bare path string); a missing one fails before anything is written.
+        $mockFulls = @()
+        foreach ($a in @(Get-EvalProp (Get-EvalProp $plan 'mock') 'artifacts')) {
+            if ($null -eq $a) { continue }
+            $ap = [string]$a
+            if ($a -is [System.Management.Automation.PSCustomObject]) { $ap = [string](Get-EvalProp $a 'path') }
+            $full = Resolve-EvalMockArtifact $ap $GoalDir $WorkDir
+            if (-not $full) { Stop-Acc 'FAILED' "mock artifact not found: $ap" 'the mock file must exist to be copied into the agreement; fix mock.artifacts or restore the file (nothing was written)' }
+            $mockFulls += $full
+        }
         New-Item -ItemType Directory -Path $dest -Force | Out-Null
         Copy-Item -LiteralPath $gf -Destination (Join-Path $dest 'goal-frame.md')
         Copy-Item -LiteralPath (Join-Path $GoalDir 'eval-plan.md') -Destination (Join-Path $dest 'eval-plan.md')
         $files = @('goal-frame.md', 'eval-plan.md')
         $mockDir = Join-Path $dest 'mock'
         $i = 0
-        foreach ($a in @(Get-EvalProp (Get-EvalProp $plan 'mock') 'artifacts')) {
-            if ($null -eq $a) { continue }
-            $full = Resolve-EvalMockArtifact ([string]$a) $GoalDir $WorkDir
-            if (-not $full) { continue }
+        foreach ($full in $mockFulls) {
             if (-not (Test-Path -LiteralPath $mockDir)) { New-Item -ItemType Directory -Path $mockDir -Force | Out-Null }
             $i++
             $leaf = "$i-" + (Split-Path -Leaf $full)

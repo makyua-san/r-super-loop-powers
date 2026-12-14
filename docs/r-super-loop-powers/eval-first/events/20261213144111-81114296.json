@@ -1,0 +1,14 @@
+{
+    "id":  "20261213144111-81114296",
+    "at":  "2026-12-13T14:41:11.8206968+09:00",
+    "kind":  "call",
+    "changes":  {
+
+                },
+    "who":  "fable",
+    "purpose":  "B-6 4-mock-bon 2nd (after CP2 REJECT): PASS",
+    "phase":  "human-acceptance",
+    "milestone":  "4-mock-bon",
+    "checkpoint":  "4-mock-bon",
+    "waitKind":  "none"
+}

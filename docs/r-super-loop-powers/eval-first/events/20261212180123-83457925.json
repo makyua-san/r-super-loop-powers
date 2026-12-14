@@ -1,0 +1,21 @@
+{
+    "id":  "20261212180123-83457925",
+    "at":  "2026-12-12T18:01:23.0229695+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "担当":  [
+                               "opus-main",
+                               "human"
+                           ],
+                    "待ち":  [
+                               "-",
+                               "人間: Checkpoint 4-mock-bon(CP2)の受け入れテスト結果(CP2#1〜#4 それぞれ ACCEPT / REJECT とコメント)。確認依頼は milestones/4-mock-bon/human-report.md。回答を hearing-log ラウンド 13 と acceptance.md に記録し、B-10 確定 → Learning"
+                           ]
+                },
+    "who":  "",
+    "purpose":  "",
+    "phase":  "human-acceptance",
+    "milestone":  "4-mock-bon",
+    "checkpoint":  "4-mock-bon",
+    "waitKind":  "human"
+}

@@ -474,6 +474,19 @@ $fx2 = Copy-Fx $fx
 Remove-Item -LiteralPath (Join-Path $fx2.Goal 'agreement') -Recurse -Force
 $r = Invoke-Acc $fx2 @('-Snapshot', '-Version', '1')
 Check 'snapshot-copies-mock' ($r.Code -eq 0 -and (Test-Path (Join-Path $fx2.Goal 'agreement\1\mock\1-mock.txt'))) $r.Out
+$fx3 = Copy-Fx $fx
+Remove-Item -LiteralPath (Join-Path $fx3.Goal 'agreement') -Recurse -Force
+$p = Get-Plan $fx3
+$p.mock = [pscustomobject]@{ status = 'required'; target = 'report'; artifacts = @([pscustomobject]@{ path = 'mock.txt'; sha256 = (Get-FileHashHex (Join-Path $fx3.Repo 'mock.txt')) }); confirmedRef = 'hearing-log round 3'; reason = '' }
+Save-Plan $fx3 $p
+$r = Invoke-Acc $fx3 @('-Snapshot', '-Version', '1')
+$h3 = (Get-Text (Join-Path $fx3.Goal 'agreement\1\hashes.json')) | ConvertFrom-Json
+Check 'snapshot-copies-mock-object-form' ($r.Code -eq 0 -and (Test-Path (Join-Path $fx3.Goal 'agreement\1\mock\1-mock.txt')) -and (@($h3.files) -contains 'mock/1-mock.txt') -and $h3.mock -match '^[0-9a-f]{64}$') $r.Out
+$fx4 = Copy-Fx $fx3
+Remove-Item -LiteralPath (Join-Path $fx4.Goal 'agreement') -Recurse -Force
+Remove-Item -LiteralPath (Join-Path $fx4.Repo 'mock.txt') -Force
+$r = Invoke-Acc $fx4 @('-Snapshot', '-Version', '1')
+Check 'snapshot-missing-mock-fails' ($r.Code -ne 0 -and (Get-Kv $r.Out 'STATUS') -eq 'FAILED' -and (Get-Kv $r.Out 'REASON') -match 'mock\.txt' -and -not (Test-Path (Join-Path $fx4.Goal 'agreement\1'))) $r.Out
 W (Join-Path $fx2.Repo 'mock.txt') "mock v2`n"
 $r = Invoke-Chk $fx2
 Check 'mock-changed-after-agreement' ((Test-Human $r) -and (Get-Kv $r.Out 'HASH_DIFF') -match 'mock') $r.Out

@@ -1,0 +1,14 @@
+{
+    "id":  "20261213135016-73326403",
+    "at":  "2026-12-13T13:50:16.0763206+09:00",
+    "kind":  "call",
+    "changes":  {
+
+                },
+    "who":  "fable",
+    "purpose":  "B-9 CP2 REJECT routing: task fix in 4-mock-bon",
+    "phase":  "milestone-implementation",
+    "milestone":  "4-mock-bon",
+    "checkpoint":  "4-mock-bon",
+    "waitKind":  "none"
+}

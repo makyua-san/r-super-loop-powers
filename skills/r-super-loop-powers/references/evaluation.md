@@ -13,7 +13,7 @@ SKILL.md の起動時チェック 9 から読まれる。ゴールの「どう�
 
 - 最初のマイルストーンで、評価に要る環境を準備して `status: ready` にする。疎通確認(`probe`)を実行した記録を `probeRef`(goal 直下からの相対パスの JSON)に置く。記録は `{ "envId", "probeHash"(probe コマンド文字列の SHA256), "at", "exitCode"(0), "outputPath" }`。M1 では Opus が実行結果から書く。M2 以降の `eval-run.ps1 -Probe` が同じ形式を作る。`probe` を書き換えると `probeHash` が合わなくなり、計画は通らない。
 - `needsHuman: true` の環境(否定リストに触れる準備: 課金・外部への送信・認証など)は、AI は準備の提案までで、実行は人間の確認後。確認なしに `ready` にしない。
-- **実装の開始は必ず `impl-check.ps1 -Prepare`(並行は `parallel.ps1 -Prepare`)を通る。** 契約のあるゴールでは、この入口が `-Stage implementation` の検査を行う(対象マイルストーンは state.md の `milestone`。ラベルからは推定しない。並行は指定した 2 つの両方)。環境が `ready` でない・疎通の記録が合わない・`mock.status` が `required` なのに `confirmedRef` が空、のどれかなら `STATUS: REFUSED` で何も書かずに止まる。これを通らない実装の開始は無い。
+- **実装の開始は必ず `impl-check.ps1 -Prepare`(並行は `parallel.ps1 -Prepare`)を通る。** 契約のあるゴールでは、この入口が `-Stage implementation` の検査を行う(対象マイルストーンは state.md の `milestone`。ラベルからは推定しない。並行は指定した 2 つの両方)。環境が `ready` でない・疎通の記録が合わない・`mock.status` が `required` なのに `confirmedRef` が空、確認の記録が今の見本の指紋を指していない、のどれかなら `STATUS: REFUSED` で何も書かずに止まる。これを通らない実装の開始は無い。
 
 ## 補. 記録の取り方(events と check.json)
 
@@ -73,3 +73,20 @@ SKILL.md の起動時チェック 9 から読まれる。ゴールの「どう�
 
 - 受け入れのあとで見つかった問題は `follow-ups/<id>.md`(`templates/follow-up.md`)に書く: 発見内容・発見点の分類・関連 Checkpoint・受け入れ方式(`human` / `conditional-auto`)・issue ID。
 - rb などの外部サービスへの起票は外部への送信にあたる。**人間の確認を取ってから**起票し、issue ID を追記する(確認なしに起票しない)。
+
+## 9. 見本(mock)の必須化
+
+- **見本が要る作業**: 画面・CLI 出力・レポート・AI の出力例を人が見る作業は、実装の前に見本を作って人間に確かめる。ヒアリング中にできるだけ早く作り(`references/hearing.md`)、**A-4 の終わりが最終期限**。期限を実装開始まで延ばさない。A-6 の Goal Gate が、見本が要る作業で確認記録があるか・対象外の理由が妥当かを見て、足りなければ差し戻す。
+- **記録(`eval-plan.md` の `mock`)**: `status` は `required` か `not-applicable`。`required` は `target`(何の見本か)・`artifacts[]`・`confirmedRef`。`artifacts` の要素は **`{"path": "<goal 直下か作業ルートからの相対パス>", "sha256": "<人間が確認した版の SHA256>"}`**(ハッシュは `Get-FileHash -Algorithm SHA256` などで取った 64 桁の 16 進)。`confirmedRef` は人間の回答を残した **hearing-log のラウンド**(例: `ラウンド 5` か `hearing-log round 5`)。**そのラウンドの本文に、人間に確かめた見本のパスと SHA256 を書く**(各 `artifacts[].sha256` の 64 桁をそのまま。大文字小文字は問わない)。`not-applicable` は `reason` が要る(画面も出力例も無い作業はこの経路で従来どおり通る)。
+- **機械が確かめること**: 実装の入口(`eval-plan.ps1 -Stage implementation`、`impl-check.ps1 -Prepare`、`parallel.ps1 -Prepare`)で、(1) `artifacts` が 1 件以上あり各要素が `{path, sha256}`、(2) 実ファイルが記録のハッシュと一致(違えば `INCOMPLETE`・理由 `mock-artifact-changed`)、(3) `confirmedRef` が hearing-log.md の実在するラウンド見出し(`## ラウンド <n>`)を指す、(4) そのラウンドの本文(見出しから次のラウンド見出しまで)に、今の各 `sha256` の 64 桁が書かれている(無ければ `INCOMPLETE`・理由 `mock-confirmation-stale`。古い確認記録の使い回しや、見本の指紋が無い確認記録を止める)。**文字列があるだけでは通らない**。限界: hearing-log は AI が書くので、機械が保証できるのは記録の整合(確認のラウンドが今の見本の指紋を指していること)までで、人間が本当にその見本を見たかは保証しない。それは Opus とゲートが hearing-log の原文で確かめる。
+- **合意済みの形を変えるとき**: 見本を直したら、人間にもう一度確かめ、hearing-log に**新しいラウンド**を書き(確かめた見本のパスと新しい SHA256 を本文に入れる)、`confirmedRef` をそのラウンドにして、`sha256` を新しい版にそろえる。ハッシュだけを書き換えて確認済みに戻さない(古いラウンドには古い指紋しか無いので `mock-confirmation-stale` で止まる)。合意のスナップショット(7)にも見本の指紋が含まれるので、合意後の変更は合意との差として検出される。
+- **旧い書き方**: `artifacts` に文字列だけを書く古い記録は、計画の検査(`-Stage plan`)では読める。実装の入口は `{path, sha256}` を要求する。
+
+## 10. Best of N(`bin/best-of-n.ps1`)
+
+- **点数をつけにくい選択に限る。常用しない**(案の数だけ手間と費用が増える)。見本の形・確認依頼の型のような「好みで選ぶ」場面で使う。採点できるもの(テストで測れる)には使わない。**題材は生成から比較の提示まで 10 分以内に収め、長引いても追加の案を生成しない。**
+- **手順**: (1) `& bin/best-of-n.ps1 -GoalDir "<goal-dir>" -Id "<id>" -Init -Variants @('A=<model>|<指示の違い>','B=<model>|<指示の違い>')` — PowerShell の中から `&` で呼ぶ(`powershell -File` の配列引数には制約がある)。文字列は最初の `=` と最初の `|` だけで分ける。案は 2 つ以上、案名は英数字・`-`・`_` だけで重複なし、案どうしでモデルか指示の少なくとも一方が違うこと(同一条件は拒否)。既存の ID は上書きしない。(2) Opus が `hearing/bon-<id>/manifest.json` の `common`(共通の要件・共通の事実・依頼文)と、各案の `purpose`(向く用途)・`unverified`(未検証の点)を書く。(3) Agent ツールで案ごとに `model` と指示を変えたサブエージェントに、自分のフォルダだけへ書かせる。生成の前後に `startedAt` / `finishedAt` を実測で記入する(不採用案の分も)。(4) `-Collect`(各案のファイル指紋と終了時刻。フォルダが空・`common`・用途・未検証点が未記入なら `INCOMPLETE`。終了時刻が空なら採取の時刻で代替し、その旨を `NOTE:` で出す)。(5) `-Compare` で `compare.html` を作る(案を同じ幅で横に並べ、各案の model・指示の違い・向く用途・未検証の点を見出しに出す。HTML 案は相対パスの iframe、Markdown 案は HTML エスケープした pre)。(6) 人間に見せ、回答を hearing-log に**新しいラウンド**として残してから `-Select <案名> -Ref '<そのラウンド>'`(ラウンドが無ければ `REFUSED`)。
+- **スクリプトは案の優劣を決めない。** 選ぶのは人間。`-Select` は記録だけで、**不採用の案も manifest にも比較画面にも残す**(削除しない)。未収集のとき、収集のあとに成果物が変わったときは `-Compare` も `-Select` も拒否され、`-Collect` のやり直しを求められる(選択のあとで変わった場合、再収集で選択は消え、再度の確認と `-Select` が要る)。再実行(`-Init` 以外)で既存の案は消えない。
+- **比較のページは手元で見せるだけ。公開・外部送信はしない。**
+- **費用と時間**: 不採用案の開始・終了時刻も残す。費用(`usage`)は取れた分だけ記録し、取れない案の費用を推定しない。
+- **選択とは別に**、「案の違いは選ぶのに足りたか」を 1 問尋ねて記録する(仮定 A3: 複数案は「モデルか指示を変えて違いのある案を出す」の意味。違いが選ぶのに足りなかったかを利用者の言葉で残す)。

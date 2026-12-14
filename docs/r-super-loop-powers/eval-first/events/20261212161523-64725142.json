@@ -1,0 +1,21 @@
+{
+    "id":  "20261212161523-64725142",
+    "at":  "2026-12-12T16:15:23.8884304+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "担当":  [
+                               "opus-main",
+                               "human"
+                           ],
+                    "待ち":  [
+                               "-",
+                               "人間: CP2 の確認依頼の形の選択(A 表中心 / B 確認行動中心)と、2 案の違いは選ぶのに足りたか。回答を hearing-log ラウンド 12 に記録し best-of-n -Select、その後 m4-impl-3(plan M4 Task 3)→ 全テスト → B-5"
+                           ]
+                },
+    "who":  "",
+    "purpose":  "",
+    "phase":  "milestone-implementation",
+    "milestone":  "4-mock-bon",
+    "checkpoint":  "4-mock-bon",
+    "waitKind":  "human"
+}

@@ -1,0 +1,52 @@
+{
+    "id":  "cp2-report",
+    "createdAt":  "2026-12-12 16:07:31",
+    "common":  {
+                   "requirement":  "Checkpoint の確認依頼(評価パッケージ)の見本を 1 つ書く。人間が 1〜2 画面で読み切れ、冒頭 1〜2 行に『何をしてほしいか』と項目の数があり、AI が確かめ済みの点と人間に見てほしい点(固定 ID 付き)・見せない確認項目(文脈を分けるだけで見えない保証は無い注記)が分かれていること。日本語。事実は facts だけを使い、足さない。",
+                   "facts":  "題材: ゴール count-lines(フォルダ内の .md ファイルの行数の合計を数える PowerShell スクリプト count-lines.ps1)。Checkpoint 1-count-lines。変わったこと: count-lines.ps1 -Dir \u003cフォルダ\u003e で .md の行数の合計を数字 1 つで出す。AI の確認(eval-runs/1-count-lines/1.json、試行 1 回目、点数 100): C1 必須 tests/count-lines.tests.ps1 が exit 0 で passed(2.3 秒、承認基準 1)/ C2 任意 count-lines.ps1 -Dir sample の出力が 3 で passed(1.3 秒、承認基準 1)。見せない確認項目 H1(.md 以外を数えないこと、C1 に対応)1/1 passed。受け入れの自動判定: ROUTE: HUMAN、理由 COND_HUMAN_REVIEW(人間に見てほしい点が 1 件)。他の条件(評価・合意との差・取り消せない操作)は問題なし。人間に見てほしい点: 1-count-lines#1『数字だけの出力で足りるか(単位や見出しが要るか)』。見る方法: powershell -File count-lines.ps1 -Dir sample → 3 とだけ表示される。運用で見る懸念: なし。リスク: なし。答え方: ID ごとに ACCEPT / REJECT とコメント。",
+                   "prompt":  "あなたは確認依頼(評価パッケージ)の見本を書く。共通の要件(requirement)と事実(facts)は manifest.json の common にある。案ごとの書き方の指示(instruction)に従い、自分のフォルダに report.md を 1 つだけ書く。他のファイル・フォルダは読まない・書かない。事実を足さない・変えない。"
+               },
+    "variants":  [
+                     {
+                         "name":  "A",
+                         "model":  "haiku",
+                         "instruction":  "表中心: 結果と確認点を表で一覧にし、文章は最小限",
+                         "purpose":  "結果を一目で見渡したいとき(確認点が少なく、結果の一覧で判断できる)",
+                         "unverified":  "Haiku で要件(冒頭の依頼・分離・注記)を落とさず書けるか",
+                         "dir":  "A",
+                         "startedAt":  "2026-12-12 16:08:00",
+                         "finishedAt":  "2026-12-12 16:08:15",
+                         "finishedAtAuto":  "",
+                         "files":  [
+                                       {
+                                           "path":  "report.md",
+                                           "sha256":  "05e3c2c736d0cf0034b282d3c4abd97a76b201934eea44cba14e12fd5c8f3cd0"
+                                       }
+                                   ]
+                     },
+                     {
+                         "name":  "B",
+                         "model":  "sonnet",
+                         "instruction":  "確認行動中心: 人間がする操作を番号付きの手順で先頭に置き、結果の表は後ろ",
+                         "purpose":  "人間が何をすればよいかを最初に知りたいとき(操作して確かめる点があるとき)",
+                         "unverified":  "手順を先に置くと、AI が確かめ済みの結果が読まれにくくならないか",
+                         "dir":  "B",
+                         "startedAt":  "2026-12-12 16:08:00",
+                         "finishedAt":  "2026-12-12 16:08:16",
+                         "finishedAtAuto":  "",
+                         "files":  [
+                                       {
+                                           "path":  "report.md",
+                                           "sha256":  "8e3239137d67888c1c19d92bff752fe6b00928115d520bf471e525f98f51cad2"
+                                       }
+                                   ]
+                     }
+                 ],
+    "collectedAt":  "2026-12-12 16:08:39",
+    "selected":  "A",
+    "selectedRef":  "hearing-log ラウンド 12",
+    "selectedAt":  "2026-12-12 17:12:52",
+    "usage":  {
+
+              }
+}

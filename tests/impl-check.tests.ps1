@@ -273,6 +273,25 @@ Add-ProbeEvidence $g $plan
 $p = Invoke-Prepare $r $g 'm9-impl'
 Check 'prepare-label-does-not-pick-milestone' ($p.Code -eq 0 -and $p.Out -match '(?m)^STATUS: OK') $p.Out
 
+# mock-confirmation-stale at the entrance: the mock file matches the plan sha256 but the confirmed round has an old fingerprint
+$mockPlan = $sampleEval | ConvertFrom-Json
+$mockPlan.environment[0].status = 'ready'; $mockPlan.environment[0].probeRef = 'eval-runs/probe-E1.json'
+$mockV1 = 'mock v1'; $mockV2 = 'mock v2'
+function Get-TextSha([string]$Text) { $s = [System.Security.Cryptography.SHA256]::Create(); return (($s.ComputeHash($utf8.GetBytes($Text)) | ForEach-Object { $_.ToString('x2') }) -join '') }
+$mockPlan.mock.status = 'required'; $mockPlan.mock.target = 'report'; $mockPlan.mock.confirmedRef = 'hearing-log round 3'
+$mockPlan.mock.artifacts = @([pscustomobject]@{ path = 'mock/report.txt'; sha256 = (Get-TextSha $mockV2) })
+$g = New-EvalGoal $r 'ge5s' $true '1-count-lines' $mockPlan
+Add-ProbeEvidence $g $mockPlan
+New-Item -ItemType Directory -Path (Join-Path $g 'mock') -Force | Out-Null
+[IO.File]::WriteAllText((Join-Path $g 'mock\report.txt'), $mockV2, $utf8)
+$roundWord = -join ([char[]]@(0x30E9, 0x30A6, 0x30F3, 0x30C9))
+[IO.File]::WriteAllText((Join-Path $g 'hearing-log.md'), "# Hearing Log`n`n## $roundWord 3 - x`n`n- confirmed mock/report.txt $(Get-TextSha $mockV1)`n", $utf8)
+$p = Invoke-Prepare $r $g 'm1-impl'
+Check 'prepare-refuses-mock-confirmation-stale' ($p.Code -ne 0 -and $p.Out -match '(?m)^STATUS: REFUSED' -and $p.Out -match 'mock-confirmation-stale' -and -not (Test-Path -LiteralPath (Join-Path $g 'impl-runs'))) $p.Out
+[IO.File]::WriteAllText((Join-Path $g 'hearing-log.md'), "# Hearing Log`n`n## $roundWord 3 - x`n`n- confirmed mock/report.txt $(Get-TextSha $mockV2)`n", $utf8)
+$p = Invoke-Prepare $r $g 'm1-impl'
+Check 'prepare-mock-confirmation-fresh-ok' ($p.Code -eq 0 -and $p.Out -match '(?m)^STATUS: OK') $p.Out
+
 # no contract: nothing new is checked
 $g = New-EvalGoal $r 'ge6' $false '1-count-lines' $null
 $p = Invoke-Prepare $r $g 'm1-impl'

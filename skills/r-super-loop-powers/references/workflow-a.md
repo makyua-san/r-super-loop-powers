@@ -72,14 +72,14 @@ codex の起動・完了判定・STATUS の読み方は `references/codex-invoca
   代理Fableへの依頼文に必ず含める: 「あなたはユーザーの代理として**ユーザー目線で**回答する。根拠は goal-frame.md と hearing-log.md。技術PMの見解が添付されている場合、技術的な実現性・リスクの評価はそれを前提とし、ユーザー価値の観点で選べ。技術PMの評価とユーザー価値が衝突し、選択でユーザー体験が大きく変わる場合は回答せず `ASK_HUMAN:` を返せ。**ユーザー固有の判断(好み・業務文脈・優先順位)が必要でヒアリング記録から導けない問い、否定リスト該当、エスカレーション発火条件該当の問いには、回答せず `ASK_HUMAN: <人間向けの質問文>` と返せ**。新しい懸念が出たら、1 回 10 分を超える実測は運用で見る懸念に置け。それを承認基準にしたいときは `ASK_HUMAN:` で利用者に確かめよ。」 ASK_HUMANが返った質問のみ人間へ提示し、回答を hearing-log.md に追記して代理Fableへ共有する。主要決定(採用アプローチ・設計承認・主要な技術選択)は goal-plan.md の「主要設計判断(Fable代理回答 / 技術PM回答による)」欄に、**どちらの回答を根拠にしたか**を付けて記録する。往復ごとに `loop-log.ps1 -Who fable|codex-techpm` で記録する。
 **未知の振り分け**: ヒアリング・ブレスト中に人間または代理Fableが「決めていない / わからない」と答えた問いは、その場で追及せず**仮説化して assumptions.md に記録し、続行する**。goal-frame.md の未知マップと突き合わせる。plan に書く対象ファイル・関数で場所が分からないものはスカウト(`bin/scout.ps1`)に投げる。
 **MVPでは plan 完成後に技術PMの実装アセスを取る**(「技術PM(Codex)共通契約」の実装アセス)。これが無いまま A-5 へ進まない。
-完了後、spec/planへの相対リンクとマイルストーン一覧を `goal-plan.md` に集約し、**Checkpoint印を付ける**(policy.md「Checkpointとマイルストーン粒度」: Checkpoint = ユーザー価値をE2Eで評価できる点。最終マイルストーンは必ずCheckpoint)。「主要設計判断(Fable代理回答 / 技術PM回答による)」欄もここに置く。同じ Checkpoint に 2 つ以上のマイルストーンがあれば、並行の候補を判定して `## 並行候補` に書く(`references/parallel.md` 1)。 評価計画 `eval-plan.md` もここで書き、`eval-plan.ps1 -Stage plan` を通す(`references/evaluation.md` 1)。
+完了後、spec/planへの相対リンクとマイルストーン一覧を `goal-plan.md` に集約し、**Checkpoint印を付ける**(policy.md「Checkpointとマイルストーン粒度」: Checkpoint = ユーザー価値をE2Eで評価できる点。最終マイルストーンは必ずCheckpoint)。「主要設計判断(Fable代理回答 / 技術PM回答による)」欄もここに置く。同じ Checkpoint に 2 つ以上のマイルストーンがあれば、並行の候補を判定して `## 並行候補` に書く(`references/parallel.md` 1)。 評価計画 `eval-plan.md` もここで書き、`eval-plan.ps1 -Stage plan` を通す(`references/evaluation.md` 1)。 見本が要る作業は、A-4 の終わりまでに見本を人間に確かめて `mock.confirmedRef` を残す(対象外なら理由。`references/evaluation.md` 9)。
 
 **A-5 Approval Submission(Opus)**
 state.md を読み直してから、`templates/approval-submission.md` に従い、Goal Plan承認用の submission を作成する(対象: Goal Plan全体。**Checkpoint配置**・残存未知リスト・仮定台帳サマリを含める)。保存先: `goal-plan-submission.md`(goal直下)。 評価計画を添付し、評価計画の欄を埋める(`references/evaluation.md` 1)。
 
 **A-6 Goal Gate(ゲートFable・新規インスタンス)**
 前提確認: goal-frame.md と submission が存在すること。
-共通契約に従い goal-frame.md 全文 + submission 全文 + assumptions.md の未検証仮定を渡し、判定観点(適合性・残存未知の許容性・仮定の事実扱い・否定リスト)に加えて「**Checkpoint配置が『人間の受け入れテスト1回でE2E価値を評価できる』単位か**」、MVPでは「**1 回 10 分を超える実測が、利用者の確認なしに承認基準や検証コマンドに入っていないか**」で「この計画で元の目的を達成できるか」を判定させる。品質の細部ではなくゴール整合性を中心に見る。 評価計画は、Goal Frame の各承認基準が `criteria[].frameCriterion` か `humanReview` のどちらかに現れているかも確かめさせる(`references/evaluation.md` 1)。
+共通契約に従い goal-frame.md 全文 + submission 全文 + assumptions.md の未検証仮定を渡し、判定観点(適合性・残存未知の許容性・仮定の事実扱い・否定リスト)に加えて「**Checkpoint配置が『人間の受け入れテスト1回でE2E価値を評価できる』単位か**」、MVPでは「**1 回 10 分を超える実測が、利用者の確認なしに承認基準や検証コマンドに入っていないか**」で「この計画で元の目的を達成できるか」を判定させる。品質の細部ではなくゴール整合性を中心に見る。 評価計画は、Goal Frame の各承認基準が `criteria[].frameCriterion` か `humanReview` のどちらかに現れているかも確かめさせる(`references/evaluation.md` 1)。 見本が要る作業で確認記録(`mock.confirmedRef`)があるか、対象外とした理由が妥当かも確かめさせる(`references/evaluation.md` 9)。
 結果を `goal-gate-decision.md`(goal直下)に保存し、`loop-log.ps1 -Who fable` で記録する。
 
 **A-7 差し戻し処理(Opus)**

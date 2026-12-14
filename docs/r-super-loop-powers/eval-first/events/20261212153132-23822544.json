@@ -1,0 +1,17 @@
+{
+    "id":  "20261212153132-23822544",
+    "at":  "2026-12-12T15:31:32.2335116+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "担当":  [
+                               "opus-main",
+                               "sonnet-builder"
+                           ]
+                },
+    "who":  "fable",
+    "purpose":  "B-1 4-mock-bon",
+    "phase":  "milestone-implementation",
+    "milestone":  "4-mock-bon",
+    "checkpoint":  "4-mock-bon",
+    "waitKind":  "none"
+}

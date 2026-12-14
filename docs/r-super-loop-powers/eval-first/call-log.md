@@ -35,3 +35,11 @@
 2026-12-12 12:16 | fable | milestone-implementation | B-6 3-acceptance PASS
 2026-12-12 12:48 | codex-surveyor | learning | CP:3-acceptance: update
 2026-12-12 12:50 | codex-grareco | learning | Learning CP1 グラレコ(STATUS OK)
+2026-12-12 15:31 | fable | milestone-implementation | B-1 4-mock-bon
+2026-12-12 16:06 | sonnet-builder | milestone-implementation | B-2 m4-impl
+2026-12-12 16:15 | sonnet-builder | milestone-implementation | B-2 m4-impl-2
+2026-12-12 17:37 | sonnet-builder | milestone-implementation | B-2 m4-impl-3
+2026-12-12 18:00 | fable | milestone-implementation | B-6 4-mock-bon (PASS)
+2026-12-13 13:50 | fable | human-acceptance | B-9 CP2 REJECT routing: task fix in 4-mock-bon
+2026-12-13 14:17 | sonnet-builder | milestone-implementation | B-2 m4-impl-4 (CP2#4 mock reconfirm + CP2#1 template)
+2026-12-13 14:41 | fable | milestone-implementation | B-6 4-mock-bon 2nd (after CP2 REJECT): PASS
