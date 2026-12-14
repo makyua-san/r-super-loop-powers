@@ -43,3 +43,5 @@
 2026-12-13 13:50 | fable | human-acceptance | B-9 CP2 REJECT routing: task fix in 4-mock-bon
 2026-12-13 14:17 | sonnet-builder | milestone-implementation | B-2 m4-impl-4 (CP2#4 mock reconfirm + CP2#1 template)
 2026-12-13 14:41 | fable | milestone-implementation | B-6 4-mock-bon 2nd (after CP2 REJECT): PASS
+2026-12-14 21:37 | codex-surveyor | learning | CP:4-mock-bon: update
+2026-12-14 21:40 | codex-grareco | learning | Learning CP2 グラレコ(STATUS OK)

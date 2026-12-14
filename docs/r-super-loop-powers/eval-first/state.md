@@ -1,5 +1,5 @@
 # state — eval-first
-- phase: finalization
+- phase: learning
 - 強度: MVP
 - milestone: 4-mock-bon
 - 次のCheckpoint: 4-mock-bon
@@ -9,4 +9,4 @@
 - skill-dir: C:\Users\makyu\Desktop\project\r-super-loop-powers\skills\r-super-loop-powers
 - codex-env: C:\Users\makyu\Desktop\project\r-super-loop-powers\docs\r-super-loop-powers\eval-first\codex-env.json
 - codex-run: -
-- updated: 2026-12-14 20:57
+- updated: 2026-12-14 21:40

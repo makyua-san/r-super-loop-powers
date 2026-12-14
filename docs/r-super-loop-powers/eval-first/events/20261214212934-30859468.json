@@ -1,0 +1,17 @@
+{
+    "id":  "20261214212934-30859468",
+    "at":  "2026-12-14T21:29:34.1330736+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "phase":  [
+                                  "finalization",
+                                  "learning"
+                              ]
+                },
+    "who":  "",
+    "purpose":  "",
+    "phase":  "learning",
+    "milestone":  "4-mock-bon",
+    "checkpoint":  "4-mock-bon",
+    "waitKind":  "none"
+}

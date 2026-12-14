@@ -1,0 +1,17 @@
+{
+    "id":  "20261214214000-85107093",
+    "at":  "2026-12-14T21:40:00.8499841+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "codex-run":  [
+                                      "grareco-m4",
+                                      "-"
+                                  ]
+                },
+    "who":  "codex-grareco",
+    "purpose":  "Learning CP2 グラレコ(STATUS OK)",
+    "phase":  "learning",
+    "milestone":  "4-mock-bon",
+    "checkpoint":  "4-mock-bon",
+    "waitKind":  "none"
+}

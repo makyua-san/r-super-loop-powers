@@ -1,0 +1,17 @@
+{
+    "id":  "20261214213757-03665855",
+    "at":  "2026-12-14T21:37:57.4003102+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "codex-run":  [
+                                      "-",
+                                      "grareco-m4"
+                                  ]
+                },
+    "who":  "",
+    "purpose":  "",
+    "phase":  "learning",
+    "milestone":  "4-mock-bon",
+    "checkpoint":  "4-mock-bon",
+    "waitKind":  "none"
+}
