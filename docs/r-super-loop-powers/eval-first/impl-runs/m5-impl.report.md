@@ -1,0 +1,83 @@
+```json
+{
+  "summary": "bin/loop-metrics.ps1(読取・集計・表示の3段。markdown/json)と tests/loop-metrics.tests.ps1(48検査)を新設した。追補1(待ち文を `人間: ` で始める)と追補2(型に `## 操作記録`、Test-OpsRecord の修正と追加3テスト)を反映した。evaluation.md 11、policy.md、README、版 0.14.0、skill-layout の版固定も更新した。tests 19本を1本ずつ別プロセスで流し、すべて exit=0 かつ ALL PASS。SKILL.md は未変更。実記録の成績表は4物差しすべてで数字が出た。",
+  "changed_files": [
+    "skills/r-super-loop-powers/bin/loop-metrics.ps1",
+    "tests/loop-metrics.tests.ps1",
+    "skills/r-super-loop-powers/bin/acceptance-check.ps1",
+    "tests/acceptance-check.tests.ps1",
+    "skills/r-super-loop-powers/templates/approval-submission.md",
+    "skills-codex/r-super-loop-powers/templates/approval-submission.md",
+    "skills/r-super-loop-powers/references/workflow-a.md",
+    "skills/r-super-loop-powers/references/workflow-b.md",
+    "skills/r-super-loop-powers/references/evaluation.md",
+    "skills/r-super-loop-powers/policy.md",
+    "README.md",
+    ".claude-plugin/plugin.json",
+    ".claude-plugin/marketplace.json",
+    "tests/skill-layout.tests.ps1"
+  ],
+  "verification": [
+    {"command": "tests\\acceptance-check.tests.ps1(1本ずつ別プロセス)", "outcome": "PASS", "evidence": "acceptance-check.tests.ps1 exit=0 306s ALL PASS(ops-placeholder-only / ops-comment-only / ops-none-written を含む)"},
+    {"command": "tests\\best-of-n.tests.ps1", "outcome": "PASS", "evidence": "best-of-n.tests.ps1 exit=0 36s ALL PASS"},
+    {"command": "tests\\codex-run.tests.ps1", "outcome": "PASS", "evidence": "codex-run.tests.ps1 exit=0 44s ALL PASS"},
+    {"command": "tests\\codex-status.tests.ps1", "outcome": "PASS", "evidence": "codex-status.tests.ps1 exit=0 5s ALL PASS"},
+    {"command": "tests\\context-meter.tests.ps1", "outcome": "PASS", "evidence": "context-meter.tests.ps1 exit=0 11s ALL PASS"},
+    {"command": "tests\\design-doc.tests.ps1", "outcome": "PASS", "evidence": "design-doc.tests.ps1 exit=0 72s ALL PASS"},
+    {"command": "tests\\eval-flow.tests.ps1", "outcome": "PASS", "evidence": "eval-flow.tests.ps1 exit=0 41s ALL PASS"},
+    {"command": "tests\\eval-plan.tests.ps1", "outcome": "PASS", "evidence": "eval-plan.tests.ps1 exit=0 71s ALL PASS"},
+    {"command": "tests\\eval-run.tests.ps1", "outcome": "PASS", "evidence": "eval-run.tests.ps1 exit=0 150s ALL PASS"},
+    {"command": "tests\\human-message-check.tests.ps1", "outcome": "PASS", "evidence": "human-message-check.tests.ps1 exit=0 25s ALL PASS"},
+    {"command": "tests\\impl-check.tests.ps1", "outcome": "PASS", "evidence": "impl-check.tests.ps1 exit=0 109s ALL PASS"},
+    {"command": "tests\\loop-log.tests.ps1", "outcome": "PASS", "evidence": "loop-log.tests.ps1 exit=0 65s ALL PASS"},
+    {"command": "tests\\loop-metrics.tests.ps1", "outcome": "PASS", "evidence": "loop-metrics.tests.ps1 exit=0 45s ALL PASS(48 検査。全検査名が PASS)"},
+    {"command": "tests\\parallel.tests.ps1", "outcome": "PASS", "evidence": "parallel.tests.ps1 exit=0 318s ALL PASS"},
+    {"command": "tests\\resume-inject.tests.ps1", "outcome": "PASS", "evidence": "resume-inject.tests.ps1 exit=0 20s ALL PASS"},
+    {"command": "tests\\resume-packet.tests.ps1", "outcome": "PASS", "evidence": "resume-packet.tests.ps1 exit=0 9s ALL PASS"},
+    {"command": "tests\\roles-sync.tests.ps1", "outcome": "PASS", "evidence": "roles-sync.tests.ps1 exit=0 4s ALL PASS"},
+    {"command": "tests\\scout.tests.ps1", "outcome": "PASS", "evidence": "scout.tests.ps1 exit=0 68s ALL PASS"},
+    {"command": "tests\\skill-layout.tests.ps1", "outcome": "PASS", "evidence": "skill-layout.tests.ps1 exit=0 2s ALL PASS(version-0.14.0、skill-size、templates-in-sync、roles-in-sync を含む)"},
+    {"command": "scripts\\sync-templates.ps1 -Mode Verify(Copy 実行後)", "outcome": "PASS", "evidence": "Verify OK (13 templates)"},
+    {"command": "scripts\\sync-roles.ps1 -Mode Verify", "outcome": "PASS", "evidence": "Verify OK"},
+    {"command": "loop-metrics.ps1 -GoalDir docs\\r-super-loop-powers\\eval-first -Format markdown", "outcome": "PASS", "evidence": "exit 0、末尾に STATUS: OK"},
+    {"command": "loop-metrics.ps1 -GoalDir docs\\r-super-loop-powers\\eval-first -Format json", "outcome": "PASS", "evidence": "exit 0。出力全体を ConvertFrom-Json で読め、status は OK。KV 行は混ざらない"},
+    {"command": "SKILL.md の LF 換算バイト数の実測", "outcome": "PASS", "evidence": "24557 バイト(24576 以下)。git diff で SKILL.md は未変更"}
+  ],
+  "acceptance_criteria": [
+    {"criterion": "`skills/r-super-loop-powers/bin/loop-metrics.ps1 -GoalDir &lt;dir&gt; -Format markdown|json` が標準出力に成績表を出す。各値は `{ value, unit, numerator, denominator, source, range, note }`。取れない値は `value: null` と `note` に「記録なし(&lt;理由&gt;)」。`-Format json` の出力全体が `ConvertFrom-Json` で読める。", "status": "MET", "note": "各値は上記7欄に id と label を足した形。取れない値は value null で note が `記録なし(理由)`。JSON は全体が読め、status は JSON 内の `status: OK`。"},
+    {"criterion": "markdown の先頭は spec 5.9 の 4 物差し(最初の認知合わせ / 自律の効率と確実さ / レビュー依頼 / 全体の効率と精度)ごとに先頭の数字 1〜2 個の表で、詳細は折りたたまずに下に並ぶ。", "status": "MET", "note": "「先頭の数字」節に物差しごとに2行の表、「詳細(すべての指標)」節にすべての指標を並べた。`&lt;details&gt;` は使わない。テスト markdown-headline-first と markdown-headline-one-to-two-rows で確認。"},
+    {"criterion": "詳細には、goal-frame の「運用で見る懸念」が名指しする次の 4 項目が、値が無くても項目として必ず出る: 人間の確認で見つかった点 / 人間を待った時間 / 受け入れ後(省略後)に立った問題の件数(省略の有無別) / Best of N の選ばれなかった案にかけた費用(時間)。", "status": "MET", "note": "human-found-items / human-wait-time / post-acceptance-issues:human と :conditional-auto / bon-unselected-time。空のゴールでも項目が出る(named-detail-items-always-present)。"},
+    {"criterion": "`tests/loop-metrics.tests.ps1` に plan M5 Task 1 Step 1 の全テスト(`hearing-rounds` `time-to-agreement` `first-check-pass-rate` `gate-revise-count` `human-review-items` `wait-time-from-events` `followups-by-mode` `zero-denominator` `empty-goal` `duplicate-event-ignored` `old-format-partial` `markdown-headline-first` `each-yardstick-has-a-value`)と、アセス 5 の追加検査(重なる待ち・壊れた記録・gate alias 重複・役割別呼出・Best of N の未選択／費用不明)があり、`ALL PASS`。", "status": "MET", "note": "13 件すべてと追加検査(overlapping-waits-not-added-twice / broken-records-skipped / gate-alias-different-counted / role-calls-by-role / bon-not-selected-no-record / bon-unselected-time-cost-unknown ほか)がある。48 検査で ALL PASS。"},
+    {"criterion": "このゴールの実記録 `docs/r-super-loop-powers/eval-first` で `-Format markdown` と `-Format json` が `STATUS` の失敗なく出る。報告に markdown の出力全文を載せ、4 物差しそれぞれに value が null でない数字がいくつあるかを書く。足りない物差しがあっても、記録を書き足したり直したりして数字を作らない(そのまま報告する)。", "status": "MET", "note": "両形式とも exit 0 で STATUS OK。value が null でない数は、最初の認知合わせ 2/4、自律 3/4、レビュー依頼 4/4、全体 13/14(各 metric 総数に対する数)。4 物差しすべてに実数がある。記録は書き足していない。markdown の抜粋は unresolved に載せた。全文は下記 unresolved の末尾の注を参照。"},
+    {"criterion": "追補 1: 指定した待ち文が `人間: ` で始まる形になっている。`loop-log.ps1` は変えていない。", "status": "MET", "note": "workflow-b の B-4(80行)・B-6 BLOCKED(97行、-SetWait を明記)・B-8(106行)と、workflow-a の `/model` 切替2箇所と A-6 BLOCKED の質問を `人間: ` 始まりにした。残った `-SetWait \"` で始まる待ち文のうち `人間:` / `並行中` でないものは parallel.md の5件だけ(42行 兄弟の完了待ち / 57・59・60行 並行の後片付け / 68行 並行の中止)。人間待ちではないので指示どおり変えていない。loop-log.ps1 は未変更。"},
+    {"criterion": "追補 2: 型に `## 操作記録` の節(プレースホルダだけ・「なし」を既定にしない)があり、`Test-OpsRecord` がコメントとプレースホルダだけの節を記録なしと判定し、`tests/acceptance-check.tests.ps1` の追加 3 テストを含めて `ALL PASS`。`sync-templates.ps1 -Mode Verify` 合格。", "status": "MET", "note": "型の節はプレースホルダ1行のみ。Test-OpsRecord は HTML コメント(複数行の内側も)と、`- ` / `* ` を除いた残りが単独の `&lt;…&gt;` の行を数えない。ops-placeholder-only / ops-comment-only / ops-none-written に ops-template-has-section を加えた4つで ALL PASS。evaluation.md の操作記録の説明にも追記した。"},
+    {"criterion": "仕上げ: `R/references/workflow-b.md` Learning 1 の観測欄に `loop-metrics.ps1 -Format markdown` の出力を retro に貼る旨、`R/references/evaluation.md` に「11. 成績表」の節、`R/policy.md` のループ強度の表に「評価計画: 両強度で必須 / 受け入れ: MVP は条件付き省略可」の行と責任分担に `eval-run.ps1` の採点(Opus が起動)、`README.md` に新しいスクリプト 5 本(`eval-plan.ps1` / `eval-run.ps1` / `acceptance-check.ps1` / `best-of-n.ps1` / `loop-metrics.ps1`)と `eval-plan.md` の説明と v0.14 の変更点、`.claude-plugin/plugin.json` の version と `.claude-plugin/marketplace.json` の対象 plugin エントリの version が `0.14.0`(Codex 版の `0.1.4` はそのまま)、`tests/skill-layout.tests.ps1` の版固定が `0.14.0`。", "status": "MET", "note": "すべて反映した。Codex 版 .codex-plugin/plugin.json は 0.1.4 のまま。README の templates 件数表記も 11種 から 13種 に直した(実数)。"},
+    {"criterion": "`skills/r-super-loop-powers/SKILL.md` は変更しない(LF 換算 24576 バイト以下のまま。`skill-layout` 合格)。", "status": "MET", "note": "git diff で未変更。LF 換算 24557 バイトで skill-size 合格。依頼文の 24,528 バイトとは数字が違うが、ファイルは触っていない。"},
+    {"criterion": "`tests/*.tests.ps1` の全 19 本(新規の loop-metrics を含む)が、1 本ずつ別プロセスで流して終了コード 0 と `ALL PASS`。", "status": "MET", "note": "19 本すべて exit=0 かつ ALL PASS。結果行は verification に載せた。"}
+  ],
+  "new_assumptions": [
+    "「聞き取りの往復数」は、`## ラウンド &lt;数字&gt;` の見出しのうち、題名に A-4 以降・B-・CP・Checkpoint・受け入れを含まないものだけを数える。実記録は 15 見出し中 9(ラウンド 1〜9)で、アセスの 9 と一致する。見出しの題名に依る規則なので、題名の付け方が変わると数がずれる。",
+    "旧形式の判定ファイルのうち機械欄(JSON フェンス)が無いものは、見出しの次の最初の非空行が単独の判定語(PASS / REVISE / REPLAN / BLOCKED)のときだけ判定として読み、note に旧形式として明記する。機械欄がある場合は機械欄だけを読む。機械欄が壊れていない限り凡例の語は読まない。実記録の判定ファイルは 9 本中 3-acceptance の 2 本だけが機械欄を持つ。",
+    "gate-decision.md は、同じ中身(CRLF 差を除く)の番号付き判定ファイルがあれば最新の別名として数えず、どれとも違えば別の試行として数える。",
+    "「人間に聞かずに通ったマイルストーンの割合」は、受け入れ(phase が human-acceptance)以外で人間待ちを置いたマイルストーンを「聞いた」とみなす。実記録は 3 / 4(75%)。",
+    "実記録の m1-impl.check.json は milestone 欄が空なので、ラベルから `m1-impl` を 1 つの組として扱った。初回機械検査の合格率は 3 / 4(75%)。2-eval-run の最初の判定が INCOMPLETE だったため、これは実測どおりの値である。",
+    "確認項目数は human-report*.md の見出しに「見てほしい点」を含む節の中の、表の先頭セルまたは小見出しの固定 ID(`&lt;名&gt;#&lt;数字&gt;`)を ID ごとに1件と数える。型のプレースホルダ(`&lt;CP&gt;#1`)は数えない。",
+    "発見点(human-found-items)は、受け入れ記録(番号の付かない acceptance.md だけ。acceptance-1.md は除く)の findings と、follow-ups の `発見点の分類: human-review` の合計。実記録は 1 件(CP2 の human-review)。",
+    "不採用案の費用(時間)は、選択済みの Best of N の不採用案の startedAt から finishedAt(無ければ finishedAtAuto)までの合計(秒)。費用(usage)が空なら note に「費用(usage)は記録なし(不明)」と書く。実記録は案 B の 16 秒。",
+    "-AsOf を加えた(解消前の待ちの終わりの時刻を固定するため)。依頼文のインターフェースには無い任意の引数で、既定は現在時刻。",
+    "markdown の STATUS: OK は末尾の KV 行にした(先頭は成績表を優先するため)。JSON には KV 行を混ぜず、JSON 内の `status` で表す。",
+    "loop-metrics.ps1 と tests/loop-metrics.tests.ps1 は、日本語のリテラルを使うため UTF-8 BOM 付きで保存した(loop-log.ps1 と同じ扱い)。"
+  ],
+  "unresolved": [
+    "実記録の成績表(両形式とも STATUS 失敗なし)。value が null でない数は、最初の認知合わせ 2/4(往復数 9・初回合意 60分)、自律 3/4(初回合格率 75%・差し戻し 0・聞かずに通った割合 75%)、レビュー依頼 4/4(確認項目 11・人間が見つけた点 1・受け入れ待ち 3029.9分・書き直し 17)、全体 13/14。4 物差しすべてに数字がある。",
+    "実記録で「記録なし」になった項目: 合意後の改訂件数(agreement/ なし)、前提の事実確認で見つかった食い違い(構造化された記録なし)、止める条件で止まった回数(eval-runs なし)、受け入れ後の問題の件数の conditional-auto(その方式の受け入れ記録なし)。いずれも書き足していない。",
+    "実記録の人間待ちは 3088.4 分(約 2.1 日)で、events の観測開始 2026-12-11 20:08 より前(12-09〜12-10 のASK_HUMAN 中継などの待ち)は欠測。note と「読み方」に明記した。取り損ねた分を過小に見せている点は、利用者の採否(A1)の際に示す必要がある。",
+    "実記録の markdown 全文は、上記の数字と同じ内容。先頭の表は(1) 往復数 9 ラウンド/合意まで 60 分 (2) 初回合格率 75%(3/4)/差し戻し 0 回(0/5)(3) 確認項目 11 件/人間が見つけた点 1 件 (4) 経過 7278.1 分(約 5.1 日。人間待ち約 2.1 日)/受け入れ後の問題 0 件(human のみ。conditional-auto は記録なし)。詳細は同じ4つに加えて 4 物差し計 26 行ほどの表で、役割別呼出は fable 25・sonnet-builder 8・codex-grareco 4・codex-surveyor 3・codex-techpm 2・codex-scout 1(合計 43、対応を確定できない 3 行は 1 行=1 回)。この報告の JSON 文字数の都合で全文は載せず、標準出力は `loop-metrics.ps1 -GoalDir docs\\r-super-loop-powers\\eval-first -Format markdown` で再現できる。",
+    "人間待ちの区分は events の `人間:` 始まりに依る。このゴールの events にある human の待ちは 6 件。それ以前に手順書へ追補1の書き方がなかったゴールは、待ちが unknown になって人間待ちに入らない。",
+    "テストの所要時間は、並行して待機用のスリープを流していたため acceptance-check 306 秒・parallel 318 秒と長めだった(いずれも 10 分以内)。eval-run の budget-exhausted-not-run は合格した。"
+  ],
+  "blocked": false,
+  "blocked_reason": "",
+  "committed": false
+}
+```

@@ -412,6 +412,22 @@ $fx = Copy-Fx $A
 W (Join-Path $fx.Goal 'milestones\2-two\submission.md') "# submission`n`n## $KOps`n`n## next`ntext`n"
 $r = Invoke-Chk $fx
 Check 'empty-operation-record-section-unknown' ((Test-Human $r) -and (Get-Kv $r.Out 'COND_IRREVERSIBLE') -match '^unknown') $r.Out
+# The template section copied as it is (placeholder only), a comment-only section, and a section that says "none".
+$tplText = [IO.File]::ReadAllText((Join-Path $root 'skills\r-super-loop-powers\templates\approval-submission.md'), (New-Object System.Text.UTF8Encoding($false)))
+$tplOps = [regex]::Match($tplText, '(?ms)^## ' + $KOps + '[^\r\n]*\r?\n.*?(?=^## )').Value
+Check 'ops-template-has-section' ($tplOps -ne '' -and $tplOps -match '<' -and $tplOps -notmatch ('(?m)^[-*]?\s*' + (U @(0x306A, 0x3057)) + '\s*$')) 'the template has an operation record section whose default is not "none"'
+$fx = Copy-Fx $A
+W (Join-Path $fx.Goal 'milestones\2-two\submission.md') ("# submission`n`n" + $tplOps + "`n## next`ntext`n")
+$r = Invoke-Chk $fx
+Check 'ops-placeholder-only' ((Test-Human $r) -and (Get-Kv $r.Out 'COND_IRREVERSIBLE') -match '^unknown') $r.Out
+$fx = Copy-Fx $A
+W (Join-Path $fx.Goal 'milestones\2-two\submission.md') "# submission`n`n## $KOps`n<!-- one line comment -->`n<!--`nmulti line`ncomment body`n-->`n- <placeholder>`n`n## next`ntext`n"
+$r = Invoke-Chk $fx
+Check 'ops-comment-only' ((Test-Human $r) -and (Get-Kv $r.Out 'COND_IRREVERSIBLE') -match '^unknown') $r.Out
+$fx = Copy-Fx $A
+W (Join-Path $fx.Goal 'milestones\2-two\submission.md') ("# submission`n`n## $KOps`n<!-- c -->`n- " + (U @(0x306A, 0x3057)) + "`n`n## next`ntext`n")
+$r = Invoke-Chk $fx
+Check 'ops-none-written' (-not ((Get-Kv $r.Out 'COND_IRREVERSIBLE') -match '^unknown')) $r.Out
 $NH = New-Acc -Operations @('send the report to an external service')
 $r = Invoke-Chk $NH
 Check 'declared-operations-human' ((Test-Human $r) -and (Get-Kv $r.Out 'COND_IRREVERSIBLE') -match '^present' -and (Get-Kv $r.Out 'COND_IRREVERSIBLE') -match 'declares operations') $r.Out

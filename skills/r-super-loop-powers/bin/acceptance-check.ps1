@@ -98,10 +98,31 @@ function Test-OpsRecord([string]$Text) {
         $m = [regex]::Match($lines[$i], '^(#{1,6})[ \t]+(.*)$')
         if (-not ($m.Success -and $m.Groups[2].Value.Contains($OpsWord))) { continue }
         $level = $m.Groups[1].Value.Length
+        $inComment = $false
         for ($k = $i + 1; $k -lt $lines.Count; $k++) {
             $n = [regex]::Match($lines[$k], '^(#{1,6})[ \t]+')
-            if ($n.Success -and $n.Groups[1].Value.Length -le $level) { break }
-            if ($lines[$k].Trim()) { return $true }
+            if (-not $inComment -and $n.Success -and $n.Groups[1].Value.Length -le $level) { break }
+            # Drop HTML comments (also the inside of a multi-line comment); what is left is the written text.
+            $rest = [string]$lines[$k]
+            $kept = ''
+            while ($rest.Length -gt 0) {
+                if ($inComment) {
+                    $e = $rest.IndexOf('-->')
+                    if ($e -lt 0) { $rest = ''; break }
+                    $rest = $rest.Substring($e + 3); $inComment = $false
+                } else {
+                    $s = $rest.IndexOf('<!--')
+                    if ($s -lt 0) { $kept += $rest; break }
+                    $kept += $rest.Substring(0, $s); $rest = $rest.Substring($s + 4); $inComment = $true
+                }
+            }
+            $x = $kept.Trim()
+            if (-not $x) { continue }
+            $x = ([regex]::Replace($x, '^[-*][ \t]+', '')).Trim()
+            if (-not $x) { continue }
+            # A line that is only one <placeholder> is the unfilled template, not a record.
+            if ([regex]::IsMatch($x, '^<[^<>]*>$')) { continue }
+            return $true
         }
     }
     return $false

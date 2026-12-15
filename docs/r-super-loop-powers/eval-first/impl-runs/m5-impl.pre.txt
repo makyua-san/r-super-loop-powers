@@ -1,0 +1,6 @@
+docs/r-super-loop-powers/eval-first/call-log.md	2e8839e29d7cf7025a494f32bc607aa6a2814d9f
+docs/r-super-loop-powers/eval-first/hook-log.md	4403082ae596013ddb95c5a685f11d29e7998428
+docs/r-super-loop-powers/eval-first/resume-packet.md	8cdf2a7505ec536750eb3bdb98ee8ff254f203d9
+docs/r-super-loop-powers/eval-first/state.md	92980dff07efa56533827a462f62aca486137b32
+docs/r-super-loop-powers/eval-first/events/20261214214007-32522526.json	dc44b391d987e1935b89bcc72dab26032a9ad23e
+docs/r-super-loop-powers/eval-first/events/20261214223006-99959356.json	5a70b1b5457b6d2ace01e4a061590e0c824de6fd

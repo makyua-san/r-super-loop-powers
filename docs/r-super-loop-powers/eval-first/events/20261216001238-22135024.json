@@ -1,0 +1,25 @@
+{
+    "id":  "20261216001238-22135024",
+    "at":  "2026-12-16T00:12:38.8798226+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "phase":  [
+                                  "human-acceptance",
+                                  "finalization"
+                              ],
+                    "次のゲート":  [
+                                  "human-acceptance",
+                                  "none"
+                              ],
+                    "待ち":  [
+                               "人間: Checkpoint 5-metrics(CP3)の受け入れテスト結果(CP3#1〜#4 の ACCEPT / REJECT とコメント)。依頼は milestones/5-metrics/human-report.md",
+                               "-"
+                           ]
+                },
+    "who":  "",
+    "purpose":  "",
+    "phase":  "finalization",
+    "milestone":  "5-metrics",
+    "checkpoint":  "5-metrics",
+    "waitKind":  "none"
+}

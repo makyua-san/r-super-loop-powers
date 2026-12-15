@@ -1,0 +1,21 @@
+{
+    "id":  "20261214231916-35604068",
+    "at":  "2026-12-14T23:19:16.2514258+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "phase":  [
+                                  "milestone-implementation",
+                                  "human-acceptance"
+                              ],
+                    "次のゲート":  [
+                                  "impl-gate",
+                                  "human-acceptance"
+                              ]
+                },
+    "who":  "fable",
+    "purpose":  "B-6 5-metrics (PASS)",
+    "phase":  "human-acceptance",
+    "milestone":  "5-metrics",
+    "checkpoint":  "5-metrics",
+    "waitKind":  "none"
+}

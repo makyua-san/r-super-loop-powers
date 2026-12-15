@@ -54,6 +54,19 @@ MVPモード(v0.3)では、人間にHOW(UI・機能構成・実装方式)の確�
 
 フェーズの流れ(MVP): 照合(スカウト) → `/model fable` → ヒアリング(Fableと直接会話) → Goal Frame(強度確定) → `/model opus` → ブレスト/Spec/Plan(Fable代理回答+技術PM回答・Checkpoint配置) → Goal Gate(Fable) → 人間承認(WHATレベル) → マイルストーン自律実装(Sonnet実装役 → impl-check → Fableゲート → 判断記録+グラレコ+中間コミット) → Checkpoint: 評価パッケージ → 人間受け入れ → 確定 → 振り返り
 
+### 評価を先に決める(v0.14)
+
+ゴールの最初に「何をもって合格か」と「AI が自分で確かめる手段」を `eval-plan.md`(評価計画。goal 直下)に書き、検査を通してから実装を始める。state.md に `- eval-contract: 1` を書いたゴールだけが対象で、無い既存ゴールの動きは変わらない。人間には、機械で確かめられない点だけを固定 ID 付きで見てもらう。条件が揃うと、MVP かつ `acceptance: conditional` のゴールだけ受け入れを省ける(高信頼・`always-human` は常に人間)。
+
+- `eval-plan.md` — 評価計画。確認項目(criteria)・環境・見本(mock)・止める条件(stop)・人間に見てほしい点(humanReview)・受け入れ方式を持つ。型は `templates/eval-plan.md`
+- `bin/eval-plan.ps1` — 評価計画の検査(`-Stage plan | implementation`)。不足があれば `STATUS: INCOMPLETE`
+- `bin/eval-run.ps1` — 確認項目の実行と採点(Opus が起動)。実行記録は `eval-runs/`。同じ成果物の再実行は試行に数えず、停滞・上限で止める
+- `bin/acceptance-check.ps1` — 受け入れの判定(AUTO / HUMAN)と記録(`-Check` / `-RecordAuto` / `-VerifyAccept`)。提出文書の `## 操作記録` の節が未記入なら HUMAN
+- `bin/best-of-n.ps1` — 点数をつけにくい選択のときだけ、モデルか指示を変えた複数案を作り、`compare.html` で人間が選ぶ(不採用案も残す)
+- `bin/loop-metrics.ps1` — 成績表。`-GoalDir <dir> -Format markdown | json` で、4 つの物差し(最初の認知合わせ / 自律の効率と確実さ / レビュー依頼 / 全体の効率と精度)の数字を出す。記録が無い値は「記録なし」(0 にしない)。Checkpoint の retro に貼る
+
+v0.14 の変更点: 評価計画と検査の必須化 / 確認依頼の型の分割(AI が確かめ済みの点と人間に見てほしい点) / 条件付きの受け入れ省略 / 見本(mock)の必須化 / Best of N / 成績表 / 待ちを `人間: …` で書く約束(人間待ちの時間を events から数えるため)/ 提出文書の型に `## 操作記録`。
+
 ### 役とモデル(Claude版)
 
 | 役 | モデル / effort | 担当 |
@@ -132,13 +145,13 @@ Stop フックは、ゴールループ中(`docs/r-super-loop-powers/*/state.md` 
 ## リポジトリ構成
 
 - `.claude-plugin/` — Claude版プラグインマニフェスト・マーケットプレイス定義
-- `skills/r-super-loop-powers/` — Claude版 SKILL.md(共通: 起動時チェック・契約・境界リセット) / policy.md(運用ポリシー) / templates/(11種、Codex版の原本) / `bin/`(codex委譲ヘルパー・実装委譲の判定 impl-check・記帳 loop-log・再開パケット resume-packet・スカウト scout・設計書 design-doc・並行の準備と合流 `bin/parallel.ps1`) / `schemas/`(実装報告スキーマ) / `references/`(ワークフローA `workflow-a.md`・ワークフローB `workflow-b.md`・codex呼び出し規約・ロール憲章 roles.md・マイルストーンの並行 `references/parallel.md`)
+- `skills/r-super-loop-powers/` — Claude版 SKILL.md(共通: 起動時チェック・契約・境界リセット) / policy.md(運用ポリシー) / templates/(13種、Codex版の原本) / `bin/`(codex委譲ヘルパー・実装委譲の判定 impl-check・記帳 loop-log・再開パケット resume-packet・スカウト scout・設計書 design-doc・並行の準備と合流 `bin/parallel.ps1`・評価計画の検査 `eval-plan.ps1`・評価の採点 `eval-run.ps1`・受け入れの判定 `acceptance-check.ps1`・複数案 `best-of-n.ps1`・成績表 `loop-metrics.ps1`) / `schemas/`(実装報告スキーマ) / `references/`(ワークフローA `workflow-a.md`・ワークフローB `workflow-b.md`・codex呼び出し規約・ロール憲章 roles.md・マイルストーンの並行 `references/parallel.md`)
 - `agents/` — Claude版の実装役エージェント定義(`builder.md`、Sonnet 5.5)
 - `hooks/` — Claude版のフック(`hooks.json` / 再開注入 `resume-inject.ps1` / 文脈メーター `context-meter.ps1` / 人間向け応答チェック `human-message-check.ps1` + `judge-prompt.md` / 共通部 `hook-common.ps1`)
 - `tests/` — `bin/`・`hooks/`・`scripts/sync-roles.ps1`・SKILL の配置のテスト(`powershell -File tests\<名>.tests.ps1`)
 - `.codex-plugin/` — Codex版プラグインマニフェスト(`plugin.json`)
 - `.agents/plugins/` — Codex版マーケットプレイス定義(`marketplace.json`)
-- `skills-codex/r-super-loop-powers/` — Codex版 SKILL.md / policy.md / schemas/(ゲート判定・エスカレーション判定の構造化出力スキーマ) / templates/(11種、`skills/` からの複写)
+- `skills-codex/r-super-loop-powers/` — Codex版 SKILL.md / policy.md / schemas/(ゲート判定・エスカレーション判定の構造化出力スキーマ) / templates/(13種、`skills/` からの複写)
 - `scripts/` — `sync-templates.ps1`(templatesの複写・一致検証) / `sync-roles.ps1`(ロール憲章を実装役の定義へ同期・一致検証)
 - `docs/superpowers/specs/` — 設計仕様書
 - `docs/superpowers/plans/` — 実装計画

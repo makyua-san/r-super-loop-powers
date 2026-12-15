@@ -45,7 +45,7 @@ codex の起動・完了判定・STATUS の読み方は `references/codex-invoca
    `INCOMPLETE / FAILED / SUSPECT / LOST` は同じ依頼で 1 回だけ再実行する。`TIMEOUT` は `NEXT:` のとおり effort を 1 段下げて 1 回だけ再実行する。2 回目も `OK` でなければ `-Fallback -Reason "<理由>"` で Opus が履歴行だけ代筆する(設計書が既にあれば本文は書き換えず、無ければ雛形から作る。記帳もスクリプトが行う。Opus は書かない)。並行ゴールで `design.md` が衝突したら、どちらかを採って合流してよい(次の A-0 で作り直す)。
 3. **照合**: `bin/scout.ps1` に「`docs/r-super-loop-powers/design.md` の 1〜3 章を先に読み、goal-seed に関係する機能の行(到達度)・『取り組んだが足りない』の該当・『要望はあるが未着手』の該当を挙げよ。見つからなければコードから探せ。被り・拡張か新規かの候補も挙げよ」を問う。失敗してもループを止めない。
 4. **retro 抜粋 + 他の作業の一覧**: 直近の `docs/r-super-loop-powers/*/milestones/*/retro.md` を新しい順に最大3件読み、要点を `hearing-log.md` の冒頭(ラウンドの前)に書く。続けて Linear の接続があれば、利用者の進行中の課題を読み取りで一覧にして同じ場所に書く。接続が無い・失敗したときはその旨を書く。
-5. **ヒアリングへの引き渡し**: `loop-log.ps1 -SetOwner hearing-fable -SetWait "/model fable への切り替え"` を実行し、利用者に「次はヒアリングです。`/model fable` に切り替えて『続けて』と送ってください」と案内して止まる。設計書の行(`| <goal-slug> | A-0 |`)が無ければ `STATUS: REFUSED` で拒否されるので、2 に戻る。Fable が使えない(利用上限など)と利用者が明示したときだけ、Opus が `references/hearing.md` に従って代わりに行い、hearing-log.md にその旨を書く。
+5. **ヒアリングへの引き渡し**: `loop-log.ps1 -SetOwner hearing-fable -SetWait "人間: /model fable への切り替え"` を実行し、利用者に「次はヒアリングです。`/model fable` に切り替えて『続けて』と送ってください」と案内して止まる。設計書の行(`| <goal-slug> | A-0 |`)が無ければ `STATUS: REFUSED` で拒否されるので、2 に戻る。Fable が使えない(利用上限など)と利用者が明示したときだけ、Opus が `references/hearing.md` に従って代わりに行い、hearing-log.md にその旨を書く。
 
 **A-1a ヒアリング(ヒアリング Fable・直接会話)**
 メインセッションの Fable が `references/hearing.md` に従い、利用者と直接話す。Opus は中継しない。終わりに hearing-log.md の `## 結論` を書く。
@@ -57,7 +57,7 @@ codex の起動・完了判定・STATUS の読み方は `references/codex-invoca
 - **高信頼**: 新規Fableインスタンスに `templates/goal-frame.md` の構造 + goal-seed.md 全文 + retro抜粋(あれば)を渡す(呼ぶのはメインセッションのモデルのどちらでもよい)。
 指示: 「あなたはこのゴールの全体責任者。ゴールの方向・ヒアリングで表面化した既知・制約・今回確定すべきこと・未知マップ(既知の未知と無自覚の未知の探索方針)・承認基準・運用で見る懸念・終了条件(残存未知の許容基準)を定義し、ループ強度(MVP | 高信頼)を理由付きで提案せよ。既定はMVP(品質最大化は目的ではない)。承認基準と終了条件は後でゲート判定の基準として使われる。検証可能な形で書け。MVPでは、承認基準を稼働テストと短時間の要件確認にし、1 回 10 分を超える実測は利用者が選んだもの以外を運用で見る懸念に置け(`references/hearing.md`「受け入れ条件と運用で見る懸念」)。」
 出力を `goal-frame.md` に保存し、`loop-log.ps1 -Who fable` で記録する。内容をユーザーに提示し、**ループ強度を確定**してもらい、方向のズレがないか確認する。A-1aで高信頼と答えた後にここでMVPへ確定が変わった場合は、A-1aの深掘りヒアリングを再開してからA-2へ進む。確定した強度を goal-frame.md の「人間の確定」欄と state.md に記録する(`loop-log.ps1 -SetIntensity MVP|高信頼`)。
-確定したら `loop-log.ps1 -SetOwner opus-main -SetWait "/model opus への切り替え"` を実行し、利用者に「ヒアリングは終わりです。`/model opus` に切り替えて『続けて』と送ってください」と案内して止まる。
+確定したら `loop-log.ps1 -SetOwner opus-main -SetWait "人間: /model opus への切り替え"` を実行し、利用者に「ヒアリングは終わりです。`/model opus` に切り替えて『続けて』と送ってください」と案内して止まる。
 
 **A-2〜A-4 ブレスト → Spec → Plan(Opus + Superpowers)**
 開始時(Opus に戻った後)、MVP では**新しい代理Fable**を名前付きで起動する。依頼文はロール憲章(全体図+代理Fable節)、goal-seed.md・goal-frame.md・hearing-log.md の全文の順。代理Fableはヒアリングの会話を見ていないので、記録だけが根拠になる。`loop-log.ps1 -Clear 待ち` で待ちを消す。
@@ -85,7 +85,7 @@ state.md を読み直してから、`templates/approval-submission.md` に従い
 **A-7 差し戻し処理(Opus)**
 - REVISE → 指定された工程(ブレスト/spec/plan)へ戻り、修正後 A-5 から再提出
 - REPLAN → A-4(計画)から作り直し
-- BLOCKED → 根拠に含まれる質問を人間へ提示し、`loop-log.ps1 -SetWait "<質問の要旨>"` で「待ち」を書いて停止(代理Fableが生きているので印は置かない)
+- BLOCKED → 根拠に含まれる質問を人間へ提示し、`loop-log.ps1 -SetWait "人間: <質問の要旨>"` で「待ち」を書いて停止(代理Fableが生きているので印は置かない)
 
 **A-8 Human Goal Plan承認(人間)**
 Fable PASS後、人間に提示して実装へ進む承認を得る。

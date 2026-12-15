@@ -77,7 +77,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\bin\impl-check.
 - 実装・設計上の主要判断は随時 `milestones/<n>-<名前>/decisions.md`(`templates/decisions.md` の形式)に追記する(要件由来とAgent仮説を区別する)。
 
 **B-4 エスカレーション(必要時のみ)**
-policy.md の発火条件(否定リスト該当・ユーザー固有判断・Solution分岐・低確信を含む10件)を検出したら、`templates/escalation.md` の1〜6を整形し、Agentツール(model: fable、新規インスタンス)に goal-frame.md + 1〜6 + 関連する未検証仮定(assumptions.mdの該当行、あれば) + hearing-log.md の関連部分(あれば)を渡す。Fableは7(判定)に **DECIDE**(判断+根拠)または **ASK_HUMAN**(人間向け質問文)を記入する。ASK_HUMANの場合はOpusが人間へ提示し(境界(a): `loop-log.ps1 -SetWait "…" -Mark` の後にターンを終える)、回答を hearing-log.md に追記してから続行する。文書を milestone ディレクトリに `escalation-<連番>.md` として保存し、`loop-log.ps1 -Who fable` で記録する。並行の子で、判断が兄弟のマイルストーン定義を変えるなら `references/parallel.md` 5。
+policy.md の発火条件(否定リスト該当・ユーザー固有判断・Solution分岐・低確信を含む10件)を検出したら、`templates/escalation.md` の1〜6を整形し、Agentツール(model: fable、新規インスタンス)に goal-frame.md + 1〜6 + 関連する未検証仮定(assumptions.mdの該当行、あれば) + hearing-log.md の関連部分(あれば)を渡す。Fableは7(判定)に **DECIDE**(判断+根拠)または **ASK_HUMAN**(人間向け質問文)を記入する。ASK_HUMANの場合はOpusが人間へ提示し(境界(a): `loop-log.ps1 -SetWait "人間: <質問の要旨>" -Mark` の後にターンを終える)、回答を hearing-log.md に追記してから続行する。文書を milestone ディレクトリに `escalation-<連番>.md` として保存し、`loop-log.ps1 -Who fable` で記録する。並行の子で、判断が兄弟のマイルストーン定義を変えるなら `references/parallel.md` 5。
 
 **B-5 レビューとSubmission作成(Opus)**
 state.md を読み直す。
@@ -94,7 +94,7 @@ state.md を読み直す。
 - PASS + **MVPの非Checkpointマイルストーン** → **中間クローズ**: grareco-input.md作成(gate-decision.md / decisions.md の要点)+グラレコ生成(失敗は非ブロック)+グラレコの送り先(下記 Learning 2b。あれば)→ 中間コミット → `loop-log.ps1 -SetMilestone "<次>" -SetGate impl-gate`。文脈メーターの通知「境界リセットの目安を超えている」が出ていれば `-Mark` も付けて**境界リセット**(境界(b))し、人間に `/clear` と「続けて」を頼んでターンを終える。出ていなければ**人間承認なしで次のB-1へ**。次が了承済みの並行の組なら、`-SetMilestone` の代わりに `references/parallel.md` 2。
 - PASS + Checkpointマイルストーン(MVP)または高信頼 → `loop-log.ps1 -SetPhase human-acceptance -SetGate human-acceptance` の後、B-7へ
 - REVISE / REPLAN → 指定された工程へ差し戻す(対象の未知・仮定が指定される。人間へは出さない。並行の子で、兄弟の定義に触れる戻りなら `references/parallel.md` 5)
-- BLOCKED → 人間へ質問して停止(境界(a))
+- BLOCKED → 人間へ質問して停止(境界(a): `loop-log.ps1 -SetWait "人間: <質問の要旨>" -Mark` の後にターンを終える)
 
 **B-7 Human Review Report=評価パッケージ(Opus)**
 state.md を読み直す。`templates/human-review-report.md` に従い `human-report.md` を作成する(MVPでは goal-frame.md の運用で見る懸念を 4.5 節へ転記する)。
@@ -103,7 +103,7 @@ state.md を読み直す。`templates/human-review-report.md` に従い `human-r
 評価計画のあるゴールは、受け入れを省く場合も作り、型は AI が確かめ済みの点と結果 / 人間に見てほしい点(固定 ID)/ 見せない確認項目 / 事後報告(`references/evaluation.md` 6)。受け入れテスト手順は人間が1回のテストで確認できる具体性で書く。受け入れテストの証拠にスクショや画像を含める場合、Opus は画像を Read せず、パスを human-report.md に書く(人間に見せるなら SendUserFile)。
 
 **B-8 Human Acceptance(人間)**
-評価計画のあるゴールは、まず `acceptance-check.ps1 -Check` で `ROUTE: AUTO` かを確かめる(`references/evaluation.md` 7。HUMAN なら理由の点だけを依頼に載せ、AUTO なら `-RecordAuto` で待ちを置かず B-10 へ)。human-report.md を人間に提示し、受け入れテストを依頼する(MVPはCheckpoint単位)。提示してターンを終える前に**境界(a)**: `loop-log.ps1 -SetWait "Checkpoint <n> の受け入れテスト結果(ACCEPT / REJECT とコメント)" -Mark` を行い、依頼文の末尾に `/clear` と「続けて」を添える。結果を `acceptance.md` に記録する(ACCEPT / REJECT + コメント)。**フィードバックから新たに発見された未知・要望は assumptions.md に追記する**(次ループの入力)。ACCEPT の場合は `loop-log.ps1 -SetPhase finalization -Clear 待ち` にする。
+評価計画のあるゴールは、まず `acceptance-check.ps1 -Check` で `ROUTE: AUTO` かを確かめる(`references/evaluation.md` 7。HUMAN なら理由の点だけを依頼に載せ、AUTO なら `-RecordAuto` で待ちを置かず B-10 へ)。human-report.md を人間に提示し、受け入れテストを依頼する(MVPはCheckpoint単位)。提示してターンを終える前に**境界(a)**: `loop-log.ps1 -SetWait "人間: Checkpoint <n> の受け入れテスト結果(ACCEPT / REJECT とコメント)" -Mark` を行い、依頼文の末尾に `/clear` と「続けて」を添える。結果を `acceptance.md` に記録する(ACCEPT / REJECT + コメント)。**フィードバックから新たに発見された未知・要望は assumptions.md に追記する**(次ループの入力)。ACCEPT の場合は `loop-log.ps1 -SetPhase finalization -Clear 待ち` にする。
 
 **B-9 REJECT処理(Fable)**
 REJECTの場合、Agentツール(model: fable、新規インスタンス)に goal-frame.md + human-report.md + REJECT理由を渡し、戻り先(タスク修正 / **Checkpoint配下の任意マイルストーン** / マイルストーン再計画 / ゴール再確認)を決定させる。REJECT理由から発見された未知は assumptions.md に追記する。REJECT 理由の原因調査(どこで何が起きたか)はスカウト(`bin/scout.ps1`)に投げ、戻り先の決定はゲートFableに委ねる。決定に従い該当フェーズへ戻り、戻り先に応じて state.md を更新する(`loop-log.ps1 -SetPhase … -SetMilestone …`)。`loop-log.ps1 -Who fable` で記録する。
@@ -115,7 +115,7 @@ REJECTの場合、Agentツール(model: fable、新規インスタンス)に goa
 
 state.md を読み直してから始める。
 
-1. **Retrospective(Opus)**: `templates/retrospective-note.md` に従い `retro.md` を作成する(**MVP: Checkpoint単位** — 対象は前回Checkpoint以降の全マイルストーン / **高信頼**: マイルストーン単位)。観測欄に、ループ回数(REVISE/REPLAN差し戻し数)・呼び出し数(call-log.mdから)・主要フェーズ所要時間(call-logの時刻から概算)・**発見された未知**・人間向け応答の書き直し回数(hook-log.md の BLOCK 行の数と、主な理由)・**最大文脈**(hook-log.md の `CTX` 行の tokens の最大値)・**境界リセットの回数**(`RESUME` 行の数)・**並行**(並行した区間があるときだけ): 壁時計と直列換算(`parallel-log.md`)、見立て外れの件数(中止・合流の衝突・合流後の検証失敗)、子ごとの最大文脈(hook-log.md の `CTX` 行を `m=` 列で分ける)と B-6 差し戻し回数を記載する(5:1目安はワークフローB以降、ハード制限ではない)。「再利用できる知見・テンプレート候補」に「なし」以外を書いた場合、**このプロジェクトの外でも効くもの**は orca-meta の MCP tool `record_lesson` で送る(軸は person / agent / method。orca-meta プラグインが導入されていない環境では省略してよい)。
+1. **Retrospective(Opus)**: `templates/retrospective-note.md` に従い `retro.md` を作成する(**MVP: Checkpoint単位** — 対象は前回Checkpoint以降の全マイルストーン / **高信頼**: マイルストーン単位)。観測欄に、ループ回数(REVISE/REPLAN差し戻し数)・呼び出し数(call-log.mdから)・主要フェーズ所要時間(call-logの時刻から概算)・**発見された未知**・人間向け応答の書き直し回数(hook-log.md の BLOCK 行の数と、主な理由)・**最大文脈**(hook-log.md の `CTX` 行の tokens の最大値)・**境界リセットの回数**(`RESUME` 行の数)・**並行**(並行した区間があるときだけ): 壁時計と直列換算(`parallel-log.md`)、見立て外れの件数(中止・合流の衝突・合流後の検証失敗)、子ごとの最大文脈(hook-log.md の `CTX` 行を `m=` 列で分ける)と B-6 差し戻し回数を記載する(5:1目安はワークフローB以降、ハード制限ではない)。**成績表**: `bin/loop-metrics.ps1 -GoalDir "<goal-dir>" -Format markdown` の出力を retro の観測欄に貼る(取れない値は「記録なし」のまま貼る。数字を足し直さない。見方は `references/evaluation.md` 11)。「再利用できる知見・テンプレート候補」に「なし」以外を書いた場合、**このプロジェクトの外でも効くもの**は orca-meta の MCP tool `record_lesson` で送る(軸は person / agent / method。orca-meta プラグインが導入されていない環境では省略してよい)。
 1.5. **設計書の更新(Codex 設計書役)**: retro.md を書いたあと、グラレコの前に設計書 `docs/r-super-loop-powers/design.md` を更新する(**MVP: Checkpoint 単位** / **高信頼**: マイルストーン単位。MVP の非 Checkpoint のマイルストーンでは呼ばない)。Bash ツールの `timeout` を 600000 にする:
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File "<skill-dir>\bin\design-doc.ps1" `

@@ -8,6 +8,7 @@
     {
       "name": "r-super-loop-powers",
       "source": "./",
+      "version": "0.14.0",
       "description": "Superpowersの上位に薄く重なるゴールループ・オーケストレーション層(オーバーレイスキル + モデル運用ポリシー + テンプレート)"
     }
   ]

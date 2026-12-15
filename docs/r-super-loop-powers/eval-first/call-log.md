@@ -45,3 +45,6 @@
 2026-12-13 14:41 | fable | milestone-implementation | B-6 4-mock-bon 2nd (after CP2 REJECT): PASS
 2026-12-14 21:37 | codex-surveyor | learning | CP:4-mock-bon: update
 2026-12-14 21:40 | codex-grareco | learning | Learning CP2 グラレコ(STATUS OK)
+2026-12-14 22:30 | fable | milestone-implementation | B-1 5-metrics 開始確認
+2026-12-14 23:10 | sonnet-builder | milestone-implementation | B-2 m5-impl
+2026-12-14 23:19 | fable | milestone-implementation | B-6 5-metrics (PASS)

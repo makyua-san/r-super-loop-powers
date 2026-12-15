@@ -1,0 +1,14 @@
+{
+    "id":  "20261214223006-99959356",
+    "at":  "2026-12-14T22:30:06.6358605+09:00",
+    "kind":  "call",
+    "changes":  {
+
+                },
+    "who":  "fable",
+    "purpose":  "B-1 5-metrics 開始確認",
+    "phase":  "milestone-implementation",
+    "milestone":  "5-metrics",
+    "checkpoint":  "5-metrics",
+    "waitKind":  "none"
+}

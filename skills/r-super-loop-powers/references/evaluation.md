@@ -62,7 +62,7 @@ SKILL.md の起動時チェック 9 から読まれる。ゴールの「どう�
   1. 自動の確認がすべて通る(`COND_EVAL`): 範囲内の各マイルストーンの最新 run が現在の成果物・現在の基準で、必須・任意の全基準が `passed`、`incomplete` でなく、見せない確認項目(holdout)が実行されて全部通り、ゲートの `evidence` と `evidenceHashes` が最新の run と一致する。verdict だけは読まない。
   2. 最初の合意と差なし(`COND_DIFF`): ゲートの `agreementDiff: none`・`verdict: PASS`・`checkpoint` と `agreementVersion` が一致し、評価計画のハッシュが最新の合意版と同じ(違うときは `HASH_DIFF:` がどれかを出す)。
   3. 人間が見る点が無い(`COND_HUMAN_REVIEW`): `humanReview["<Checkpoint 名>"]` が明示的な `[]`(キーが無い・合意後に削った・空にした、は HUMAN)。
-  4. 取り消せない操作が無い(`COND_IRREVERSIBLE`): ゲートの `irreversible: none`、宣言された `operations` が空、`needsHuman` の環境が範囲に無い。**変更ファイル一覧は実装役の報告ではなく、合意時点の `HEAD` から現在までの git の差分から機械で作る**(`CHANGED_FILE:`)。差分の材料が無い、またはマイルストーンの `submission.md` に「操作記録」の節(実装役の外で行った操作。無ければ「なし」と書く)が無いときは `unknown` で HUMAN。CLI は自由文を読んで安全とは推定しない。
+  4. 取り消せない操作が無い(`COND_IRREVERSIBLE`): ゲートの `irreversible: none`、宣言された `operations` が空、`needsHuman` の環境が範囲に無い。**変更ファイル一覧は実装役の報告ではなく、合意時点の `HEAD` から現在までの git の差分から機械で作る**(`CHANGED_FILE:`)。差分の材料が無い、またはマイルストーンの `submission.md` に「操作記録」の節(実装役の外で行った操作。無ければ「なし」と書く)が無いときは `unknown` で HUMAN。**型 `templates/approval-submission.md` には `## 操作記録` の節があり、中身はプレースホルダだけ(「なし」を既定値にしない)。未記入(プレースホルダ行や HTML コメントだけ)の節は記録なしと同じで `unknown` で HUMAN になる。**取り消せる範囲だけなら「なし」と明記する。CLI は自由文を読んで安全とは推定しない。
   - MVP でない(高信頼)・`acceptance` が `conditional` でない(このゴール自身は `always-human`)・`eval-contract` が無い、も HUMAN(`COND_MODE`)。
 - **AUTO のとき**: `acceptance-check.ps1 … -RecordAuto`(書く直前に再判定する。既存の `acceptance.md` は置換しない)→ 待ちを置かずに 事後報告を `human-report.md` に書く(確定コミット・マージコミットの欄は確定後に追記)→ `loop-log.ps1 -SetPhase finalization`(`eval-contract` のゴールでは、`acceptance.md` の機械欄が有効で、`conditional-auto` なら再判定が AUTO で、`human-report.md` に事後報告節(確定した内容・AI の確認結果・戻し方 `git revert`)があることを入口が確かめる。手書きの `mode: conditional-auto` や本文の `ACCEPT` だけでは通らない)→ **B-10 の直前にも有効性を確かめる** → B-10 の確定コミット。作業ブランチで作業しているときは、Opus が `--no-ff` でローカルの main にマージする(push は含めない)。戻し方は通常コミットなら `git revert <SHA>`、マージなら `git revert -m 1 <SHA>`。人間には 3 行(確定した・確かめた結果・戻し方)で知らせる。
 - **HUMAN のとき**: `HUMAN_REASON:` の点だけを人間への依頼(固定 ID 付き)に載せる。人間の回答は `acceptance.md` の機械欄(`decision` / `mode: human` / `checkpoint` / `scope` / `agreementVersion` / `evidence` / `gate` / `at` / `requestIds` / `findings` / `answerRef`)に残す。本文の `ACCEPT` の文字だけは拾われない。
@@ -90,3 +90,11 @@ SKILL.md の起動時チェック 9 から読まれる。ゴールの「どう�
 - **比較のページは手元で見せるだけ。公開・外部送信はしない。**
 - **費用と時間**: 不採用案の開始・終了時刻も残す。費用(`usage`)は取れた分だけ記録し、取れない案の費用を推定しない。
 - **選択とは別に**、「案の違いは選ぶのに足りたか」を 1 問尋ねて記録する(仮定 A3: 複数案は「モデルか指示を変えて違いのある案を出す」の意味。違いが選ぶのに足りなかったかを利用者の言葉で残す)。
+
+## 11. 成績表(`bin/loop-metrics.ps1`)
+
+- **出し方**: `powershell -NoProfile -ExecutionPolicy Bypass -File bin/loop-metrics.ps1 -GoalDir "<goal-dir>" -Format markdown`(`-Format json` は同じ集計の JSON。出力全体が `ConvertFrom-Json` で読める)。読むだけで、ゴールの記録は書き換えない。Checkpoint の retro の観測欄に markdown を貼る(`references/workflow-b.md` Learning 1)。
+- **4 つの物差し**: 最初の認知合わせ(聞き取りの往復数・開始から合意までの時間)/ 自律の効率と確実さ(初回機械検査の合格率・判定役の差し戻し回数)/ レビュー依頼(確認項目数・人間が見つけた点の件数)/ 全体の効率と精度(経過時間・受け入れ後に立った問題の件数)。先頭に各 1〜2 個、詳細は折りたたまずに下へ並べる。詳細には、人間を待った時間・受け入れ後の問題の件数(省略の有無別)・役割別の呼び出し数・Best of N の不採用案にかけた時間も、値が無くても項目として出る。
+- **各値**: `{ value, unit, numerator, denominator, source, range, note }`。取れない値は `value: null` と `note: 記録なし(<理由>)`(0 にしない)。0 と出るのは、観測できた範囲で本当に 0 のときだけ(例: 受け入れの記録があるのに follow-ups が無い方式は「その期間の記録件数 0」。受け入れの記録が無い方式は「記録なし」)。
+- **数え方の決まり**: 聞き取りの往復は `## ラウンド <数字>` の見出しのうちゴール定義(A-1〜A-3)のもの / 初回合意は call-log の A-1a 開始から最初の A-1b 確定まで / 初回機械検査はマイルストーンごとの最初の `check.json`(再委譲のラベルは別マイルストーンにしない)/ 差し戻しは各試行の機械欄(`gate-decision.md` は最新の `gate-decision-<n>.md` の別名なので二重に数えない)/ 確認項目は human-report の固定 ID / 発見点は acceptance・follow-ups の明示された分類(文章から推定しない)/ 待ちは events を時刻順に処理し、並行する人間待ちは時間の和集合(`人間:` で始まる待ちだけが人間待ち。並行・不明は別項目)。解消前の待ちは集計時点までを「解消前」と注記する。
+- **限界**: events・check.json は観測を始めてからのゴールにだけある。古いゴールは call-log だけで出せる値だけが出て、待ちの時間などは「記録なし」。`state.md` の `updated` から過去の待ち時間は復元しない。件数だけから改善や悪化は言えない(数字の採否は Checkpoint で人間が決める)。
