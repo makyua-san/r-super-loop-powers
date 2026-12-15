@@ -1,0 +1,33 @@
+{
+    "id":  "20261216011044-29382816",
+    "at":  "2026-12-16T01:10:44.9733527+09:00",
+    "kind":  "state",
+    "changes":  {
+                    "phase":  [
+                                  "learning",
+                                  "done"
+                              ],
+                    "次のゲート":  [
+                                  "none",
+                                  "none"
+                              ],
+                    "milestone":  [
+                                      "5-metrics",
+                                      "-"
+                                  ],
+                    "次のCheckpoint":  [
+                                         "5-metrics",
+                                         "-"
+                                     ],
+                    "待ち":  [
+                               "-",
+                               "-"
+                           ]
+                },
+    "who":  "",
+    "purpose":  "",
+    "phase":  "done",
+    "milestone":  "-",
+    "checkpoint":  "-",
+    "waitKind":  "none"
+}
