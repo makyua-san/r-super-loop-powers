@@ -45,6 +45,27 @@ MVPモード(v0.3)では、人間にHOW(UI・機能構成・実装方式)の確�
 
 インストール後、Claude Codeを再起動し、スキル一覧に `r-super-loop-powers` が出ることを確認する。
 
+### macOS / Linux
+
+フックと `bin/` のスクリプトは PowerShell 7(`pwsh`)でも動く。Windows と同じ `powershell` コマンドで呼ばれるので、`pwsh` へ渡すシムを PATH に置く。
+
+```bash
+brew install powershell
+cat > ~/.local/bin/powershell <<'SH'
+#!/bin/sh
+exec /opt/homebrew/bin/pwsh "$@"
+SH
+chmod +x ~/.local/bin/powershell
+
+claude plugin install superpowers@claude-plugins-official
+claude plugin marketplace add ~/project/r-super-loop-powers
+claude plugin install r-super-loop-powers@r-super-loop-powers-marketplace
+```
+
+- 点検(環境・Windows 専用の書き方・全テスト): `pwsh -NoProfile -File scripts/check-macos.ps1`。**更新を取り込んだら毎回流す**
+- 変更点・書き方の規則・更新時の手順: `docs/superpowers/notes/2026-12-11-macos-port.md`。Windows での動きは変えていない
+- プラグインはこのフォルダから直接読まれる。Mac 対応の入っていない版をこのフォルダに取り込むと、その時点でフックが壊れる
+
 ## 使い方
 
 - **新規ゴール**: 対象プロジェクトで `/r-super-loop-powers` を起動し、やりたいこと(Goal Seed)を伝える

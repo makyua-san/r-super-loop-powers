@@ -60,7 +60,7 @@ function Stop-Failed([string]$Status, [string]$Reason, [string]$Next) {
     exit 1
 }
 function Invoke-Ps([string]$Script, [string[]]$ScriptArgs) {
-    $hostExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $hostExe = if ([System.Environment]::OSVersion.Platform -ne 'Win32NT') { (Get-Process -Id $PID).Path } else { Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe' }
     if (-not (Test-Path -LiteralPath $hostExe)) { $hostExe = 'powershell' }
     # A child's stderr under 2>&1 would become a terminating NativeCommandError (see scout.ps1).
     $saved = $ErrorActionPreference
@@ -166,9 +166,11 @@ function Get-GitLines([string]$Dir, [string[]]$GitArgs) {
 }
 # Path of $Child relative to $Parent with '/' separators; '' when it is not inside.
 function Get-RelPath([string]$Parent, [string]$Child) {
-    $p = $Parent.TrimEnd('\') + '\'
-    if (-not ($Child.TrimEnd('\') + '\').StartsWith($p, [StringComparison]::OrdinalIgnoreCase)) { return '' }
-    return $Child.Substring($p.Length).TrimEnd('\') -replace '\\', '/'
+    # Compared with '/' on every OS, so it also works where the separator is '/'.
+    $p = ($Parent -replace '\\', '/').TrimEnd('/') + '/'
+    $c = ($Child -replace '\\', '/').TrimEnd('/') + '/'
+    if (-not $c.StartsWith($p, [StringComparison]::OrdinalIgnoreCase)) { return '' }
+    return $c.Substring($p.Length).TrimEnd('/')
 }
 # Cells of the LATEST history row written by codex (later unchanged / opus rows skipped), the base
 # that both the unchanged check and the update prompt measure from. $null when there is no such
@@ -541,7 +543,7 @@ if ($createLike) {
 }
 # Contract item 1 confines codex to the working directory; add the goal documents when they
 # live outside it (same rule as scout.ps1).
-$inside = ($GoalDir.TrimEnd('\') + '\').StartsWith($WorkDir.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)
+$inside = (($GoalDir -replace '\\', '/').TrimEnd('/') + '/').StartsWith(($WorkDir -replace '\\', '/').TrimEnd('/') + '/', [StringComparison]::OrdinalIgnoreCase)
 if (-not $inside) { $runArgs += @('-AddDir', $GoalDir) }
 $rr = Invoke-Ps $runScript $runArgs
 if ($rr.Code -ne 0 -or (Get-KvValue $rr.Out 'RUN') -ne 'STARTED') {

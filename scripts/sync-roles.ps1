@@ -1,4 +1,4 @@
-<#
+﻿<#
   ロール憲章の同期・検証。
   正本: skills/r-super-loop-powers/references/roles.md
   複写先: agents/builder.md の <!-- roles:begin --> 〜 <!-- roles:end --> の区間

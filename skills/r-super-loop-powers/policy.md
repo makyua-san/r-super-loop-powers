@@ -148,3 +148,9 @@ AIは未知に対して可能な限り自律的に仮説を立て、人間が評
 - Opus 5.5メインセッション自身の消費は記録対象外(常駐のため)
 - Retrospective 作成時に、呼び出し比率(5:1目安・ワークフローB以降)に加えて、ループ回数・主要フェーズ所要時間(call-logの時刻から概算)・発見された未知を記載する。ハード制限にしない(PL-008)
 - 並行した区間は、壁時計と直列換算(parallel-log.md)・見立て外れの件数・子ごとの最大文脈と B-6 差し戻し回数を retro に書く。
+
+## 実行環境(macOS / Linux)
+
+- 手順書の `powershell -NoProfile ... -File "<skill-dir>\bin\<名>.ps1" ...` は Windows PowerShell 5.1 向けの書き方。macOS / Linux では PowerShell 7(`pwsh`)と、`pwsh` へ渡すだけの `powershell` シム(PATH 上)で同じコマンドが動く。
+- Bash ツールで実行するときは、行末の `` ` ``(PowerShell の行継続)を使わず **1 行にまとめる**(bash では `` ` `` がコマンド置換になる)。パスの区切りは `/` を使う。引数は単引用符で囲む。
+- フック(hooks.json)も `powershell` を呼ぶので、シムが無いと再開注入・応答チェックが黙って動かない。

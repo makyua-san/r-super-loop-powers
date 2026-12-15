@@ -38,6 +38,7 @@ function Get-MarkerCreated($File, [string]$Text) {
 # Directory identity for the cwd check: separators, trailing separator and case do not count.
 function ConvertTo-NormalizedDir([string]$Path) {
     if (-not $Path) { return '' }
+    # mac-ok: comparison key only (both sides go through here), so '\' is harmless on macOS
     $p = $Path.Trim().Replace('/', '\')
     while ($p.Length -gt 3 -and $p.EndsWith('\')) { $p = $p.Substring(0, $p.Length - 1) }
     return $p.ToLowerInvariant()
@@ -92,7 +93,7 @@ $goalDir = $pick.File.DirectoryName
 $packetScript = Join-Path $PSScriptRoot '..\skills\r-super-loop-powers\bin\resume-packet.ps1'
 $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ('rslp-resume-' + [guid]::NewGuid().ToString('N') + '.md')
 try {
-    $hostExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $hostExe = if ([System.Environment]::OSVersion.Platform -ne 'Win32NT') { (Get-Process -Id $PID).Path } else { Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe' }
     if (-not (Test-Path -LiteralPath $hostExe)) { $hostExe = 'powershell' }
     $out = & $hostExe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $packetScript -GoalDir $goalDir -OutFile $tmp -MaxChars $MaxChars 2>&1 | Out-String
     $code = $LASTEXITCODE

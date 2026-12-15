@@ -69,7 +69,9 @@ function Assert-Nothing([string]$Base, $Before) {
     return ($bad -join "`n")
 }
 
-$t = Join-Path ([IO.Path]::GetTempPath()) ('par-' + [guid]::NewGuid().ToString('N'))
+$tmpRoot = [IO.Path]::GetTempPath()
+if (([System.Environment]::OSVersion.Platform -ne 'Win32NT')) { $tmpRoot = (& /bin/realpath $tmpRoot) }   # macOS: /var -> /private/var, as git reports it
+$t = Join-Path $tmpRoot ('par-' + [guid]::NewGuid().ToString('N'))
 $stateLf = "# state — g1`n- phase: goal-definition`n- 強度: MVP`n- milestone: -`n- 次のCheckpoint: 2-two`n- 担当: opus-main`n- 次のゲート: goal-gate`n- 待ち: -`n- skill-dir: C:\skill`n- codex-env: C:\env.json`n- codex-run: -`n- updated: 2026-11-16 10:00`n"
 
 # --- happy path (base path with a space) ---
@@ -206,6 +208,7 @@ Check 'pass-refused-from-base' ($r.Code -ne 0 -and (Get-Kv $r.Out 'STATUS') -eq 
 $p = New-Prepared 'hook'
 $common = (git -C $p.Base rev-parse --path-format=absolute --git-common-dir).Trim()
 W (Join-Path $common 'hooks\pre-commit') "#!/bin/sh`necho blocked-by-hook >&2`necho second-line >&2`nexit 1`n"
+if (([System.Environment]::OSVersion.Platform -ne 'Win32NT')) { & chmod +x (Join-Path $common 'hooks/pre-commit') }   # git skips non-executable hooks
 Add-Work $p 1 'f1.txt' "one`n"
 $r = Invoke-Par $p.C1 (@('-Pass') + $fast)
 Check 'pass-commit-hook-fails' ($r.Code -ne 0 -and (Get-Kv $r.Out 'STATUS') -eq 'FAILED' -and $r.Out -match 'blocked-by-hook' -and ((Get-Text (Join-Path $p.Led 'm1.json')) | ConvertFrom-Json).status -eq 'running') $r.Out
