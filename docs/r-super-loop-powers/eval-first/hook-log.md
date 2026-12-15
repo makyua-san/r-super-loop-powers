@@ -73,3 +73,4 @@
 2026-12-16 00:07 | STALE | source=clear | marker created 2026-12-14T23:20:20 discarded | m=5
 2026-12-16 00:08 | BLOCK | ja-ratio=0.93 | 冒頭は作業状況の説明だけで、ユーザーに求める「CP3の受け入れ結果(ACCEPT/REJECT)を返すこと」が末尾にしかない。冒頭に依頼を置き、M5・CP3・A2・sync-templates.ps1・plugin update などの内部工程名は、『5番目の作業』『最終確認』のように平易な言葉に言い換えるか説明を添えてください。 | m=5
 2026-12-16 00:23 | PASS | ja-ratio=1.00 |  | m=5
+2026-12-16 00:37 | PASS | ja-ratio=1.00 |  | m=5

@@ -1,0 +1,11 @@
+{
+    "label":  "design-CP.5-metrics-1",
+    "runDir":  "C:\\Users\\makyu\\Desktop\\project\\r-super-loop-powers\\docs\\r-super-loop-powers\\eval-first\\codex-runs",
+    "file":  "C:\\Users\\makyu\\AppData\\Local\\mise\\installs\\node\\25.6.1\\node.exe",
+    "argLine":  "C:\\Users\\makyu\\AppData\\Local\\mise\\installs\\node\\25.6.1\\node_modules\\@openai\\codex\\bin\\codex.js exec --json - -C C:\\Users\\makyu\\Desktop\\project\\r-super-loop-powers -s read-only -c approval_policy=never -c model_reasoning_effort=medium -c windows.sandbox=unelevated --skip-git-repo-check -o C:\\Users\\makyu\\Desktop\\project\\r-super-loop-powers\\docs\\r-super-loop-powers\\eval-first\\codex-runs\\design-CP.5-metrics-1.last.txt -m gpt-6.1-sol --disable plugins",
+    "promptFile":  "C:\\Users\\makyu\\Desktop\\project\\r-super-loop-powers\\docs\\r-super-loop-powers\\eval-first\\codex-runs\\design-CP.5-metrics-1.prompt.txt",
+    "outFile":  "C:\\Users\\makyu\\Desktop\\project\\r-super-loop-powers\\docs\\r-super-loop-powers\\eval-first\\codex-runs\\design-CP.5-metrics-1.out.jsonl",
+    "errFile":  "C:\\Users\\makyu\\Desktop\\project\\r-super-loop-powers\\docs\\r-super-loop-powers\\eval-first\\codex-runs\\design-CP.5-metrics-1.err.txt",
+    "codexHome":  "C:\\Users\\makyu\\.codex",
+    "timeoutMinutes":  15
+}
