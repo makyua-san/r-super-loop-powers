@@ -199,7 +199,7 @@ if ($updates.Count -gt 0) {
             $accScript = Join-Path $PSScriptRoot 'acceptance-check.ps1'
             if (-not (Test-Path -LiteralPath $accScript -PathType Leaf)) { Stop-Refused 'acceptance-check.ps1 not found: the acceptance record cannot be verified' 'nothing was written' }
             $projectRootA = Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $GoalDir))
-            $hostExeA = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+            $hostExeA = if ([System.Environment]::OSVersion.Platform -ne 'Win32NT') { (Get-Process -Id $PID).Path } else { Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe' }
             if (-not (Test-Path -LiteralPath $hostExeA)) { $hostExeA = 'powershell' }
             $accOut = & $hostExeA -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $accScript -GoalDir $GoalDir -WorkDir $projectRootA -Checkpoint $cp -VerifyAccept 2>&1 | Out-String
             if ($LASTEXITCODE -ne 0 -or $accOut -notmatch '(?m)^ACCEPT_RECORD: valid\r?$') {

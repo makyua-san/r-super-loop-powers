@@ -41,8 +41,14 @@ try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false) } 
 $NoRecord = -join ([char]0x8A18, [char]0x9332, [char]0x306A, [char]0x3057)
 $ProbeTimeoutSec = 60
 $Budget = [System.Diagnostics.Stopwatch]::StartNew()
-$PsExe = Join-Path $PSHOME 'powershell.exe'
-if (-not (Test-Path -LiteralPath $PsExe)) { $PsExe = 'powershell.exe' }
+$RslpNonWin = [System.Environment]::OSVersion.Platform -ne 'Win32NT'
+if ($RslpNonWin) {
+    # R1: off Windows, run the items with the pwsh that runs this script
+    $PsExe = (Get-Process -Id $PID).Path
+} else {
+    $PsExe = Join-Path $PSHOME 'powershell.exe'
+    if (-not (Test-Path -LiteralPath $PsExe)) { $PsExe = 'powershell.exe' }
+}
 
 function Stop-Eval([string]$Status, [string]$Reason, [string]$Next, [string[]]$Extra = @()) {
     Write-Kv 'STATUS' $Status
@@ -95,8 +101,15 @@ function Invoke-EvalItem([string]$Command, [string]$Expect, [int]$TimeoutSec, [s
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $p = $null
     try {
-        $p = Start-Process -FilePath $PsExe -ArgumentList @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $enc) `
-            -WorkingDirectory $WorkDir -WindowStyle Hidden -PassThru -RedirectStandardOutput $outF -RedirectStandardError $errF
+        $spArgs = @{
+            FilePath = $PsExe
+            ArgumentList = @('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $enc)
+            WorkingDirectory = $WorkDir; PassThru = $true
+            RedirectStandardOutput = $outF; RedirectStandardError = $errF
+        }
+        # R3: -WindowStyle throws off Windows (RslpNonWin)
+        if (-not $RslpNonWin) { $spArgs['WindowStyle'] = 'Hidden' }
+        $p = Start-Process @spArgs
         $p = Register-ProcessHandle $p
     } catch {
         $res.Status = 'error'; $res.Reason = 'start-failed: ' + $_.Exception.Message
@@ -259,7 +272,9 @@ try {
             if ([System.IO.Path]::IsPathRooted($hpath) -or $hpath -notmatch '\.ps1$') { $badPath = $true }
             else {
                 $full = [System.IO.Path]::GetFullPath((Join-Path $GoalDir $hpath))
-                if (-not $full.StartsWith($GoalDir.TrimEnd('\') + '\') -or -not (Test-Path -LiteralPath $full -PathType Leaf)) { $badPath = $true }
+                # R5: compare with '/' on both sides (same result on Windows)
+                $goalKey = ($GoalDir -replace '\\', '/').TrimEnd('/') + '/'
+                if (-not ($full -replace '\\', '/').StartsWith($goalKey) -or -not (Test-Path -LiteralPath $full -PathType Leaf)) { $badPath = $true }
             }
             if ($needsHumanEnvs.Count -gt 0) { $r = New-NotRunItem 'needs-human' }
             elseif ($badPath) { $r = @{ Status = 'error'; Exit = $null; Reason = 'holdout path must be an existing .ps1 under the goal dir'; ElapsedSec = 0.0; OutRel = ''; ErrRel = ''; Text = '' } }
