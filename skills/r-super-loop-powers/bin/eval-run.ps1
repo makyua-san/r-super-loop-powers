@@ -60,8 +60,10 @@ function Stop-Eval([string]$Status, [string]$Reason, [string]$Next, [string[]]$E
 }
 
 function Get-RelToGoal([string]$Full) {
-    $base = $GoalDir.TrimEnd('\')
-    if ($Full.StartsWith($base + '\')) { return ($Full.Substring($base.Length + 1) -replace '\\', '/') }
+    # R5: compare with '/' on both sides (same result on Windows)
+    $base = ($GoalDir -replace '\\', '/').TrimEnd('/') + '/'
+    $f = $Full -replace '\\', '/'
+    if ($f.StartsWith($base)) { return $f.Substring($base.Length) }
     return $Full
 }
 

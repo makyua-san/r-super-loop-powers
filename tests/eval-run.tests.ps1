@@ -185,9 +185,10 @@ $rec = Get-Json (@(Get-RunFiles $f))[0].FullName
 Check 'missing-command-incomplete' ($r.Code -ne 0 -and (Get-Kv $r.Out 'VERDICT') -eq 'incomplete' -and (Get-Kv $r.Out 'SCORE') -eq $NoRecord -and $rec.results[0].status -eq 'error') $r.Out
 
 # --- the whole run has a budget ----------------------------------------------------------------------
+# 6 s, not 2: an item needs >= 1 s left to start, and the start-up before the first item can take seconds when all tests run at once (macOS CI)
 $f = New-Fixture @((Crit 'C1' $true 'Start-Sleep -Seconds 30' 'exit0' 600), (Crit 'C2' $false 'exit 0'))
 $sw = [Diagnostics.Stopwatch]::StartNew()
-$r = Invoke-Run $f @('-BudgetSec', '2')
+$r = Invoke-Run $f @('-BudgetSec', '6')
 $sw.Stop()
 $rec = Get-Json (@(Get-RunFiles $f))[0].FullName
 Check 'budget-exhausted-not-run' ((Get-Kv $r.Out 'VERDICT') -eq 'incomplete' -and $rec.results[0].status -eq 'timeout' -and $rec.results[1].status -eq 'not-run' -and $rec.results[1].reason -eq 'budget-exhausted' -and $sw.Elapsed.TotalSeconds -lt 25) ($r.Out + ' elapsed=' + $sw.Elapsed.TotalSeconds)

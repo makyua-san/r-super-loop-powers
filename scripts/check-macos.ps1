@@ -47,7 +47,7 @@ $rules = [ordered]@{
     'Invoke-CimMethod|Win32_Process|Get-WmiObject' = 'R3: 非 Windows は perl setsid で切り離す'
     '-WindowStyle'                     = 'R3: 非 Windows では使えない'
     '\$env:ComSpec|\bfindstr\b|cmd(\.exe)? /c' = 'R4: cmd は Windows のみ'
-    'TrimEnd\(''\\''\)\s*\+\s*''\\'''  = "R5: '/' に揃えてから比べる"
+    'TrimEnd\(''\\''\)'                = "R5: '/' に揃えてから比べる(+ '\' が次の行にあっても拾う)"
     '\.Replace\(''/'',\s*''\\''\)'     = 'R5: Join-Path に渡すだけなら可。文字列比較・表示なら OS で分ける'
 }
 $guard = 'Win32NT|IsWindows|RslpNonWin|if \(\$env:USERPROFILE\)|\$exe -match .*cmd|mac-ok:'   # mac-ok: = 点検済みで無害と判断した行の印(理由を書く)
