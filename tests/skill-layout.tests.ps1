@@ -53,7 +53,7 @@ Check 'boundary-list' ($s -match '人間待ち' -and $s -match 'B-6 PASS' -and $
 Check 'policy-grareco-low' ((Get-Text (Join-Path $skillDir 'policy.md')) -match '`low` / read-only\(`-Role grareco`\)') 'policy.md grareco effort'
 Check 'builder-read-exception' ((Get-Text (Join-Path $root 'agents\builder.md')) -match 'impl-runs/\*\.prompt\.md' -and (Get-Text (Join-Path $root 'agents\builder.md')) -match 'tech-assessment\.md') 'builder exception'
 $ver = ((Get-Text (Join-Path $root '.claude-plugin\plugin.json')) | ConvertFrom-Json).version
-Check 'version-0.14.0' ($ver -eq '0.14.0') "version=$ver"
+Check 'version-0.14.1' ($ver -eq '0.14.1') "version=$ver"
 Check 'skill-model-check-hearing' ($s -match 'hearing-fable' -and $s -match '/model fable') 'model check knows the hearing'
 Check 'skill-hearing-ref' ($s -match 'references/hearing\.md') 'SKILL points to hearing.md'
 Check 'skill-proxy-a2' ($s -notmatch 'A-1a〜A-4') 'proxy alive range is A-2..A-4'
