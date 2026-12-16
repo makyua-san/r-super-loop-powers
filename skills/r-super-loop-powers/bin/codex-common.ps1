@@ -50,6 +50,39 @@ function Read-TextFile([string]$Path) {
     return $t
 }
 
+# JSON text -> objects, with date-looking strings kept as strings on every PowerShell.
+# PowerShell 7 (macOS) turns ISO-8601 strings into DateTime; 5.1 does not. The records are
+# checked as text ('at' must be a string) and sorted by [string]$_.at (which would drop the
+# sub-seconds), so read every JSON file of the harness through this, not ConvertFrom-Json.
+# 7.5+: -DateKind String keeps the original text. 7.0-7.4: the DateTime values are written
+# back as round-trip ('o') strings (the same instant; the offset may differ).
+# A JSON array comes back as one array (as 5.1's ConvertFrom-Json does), also on 7.
+function ConvertFrom-JsonText {
+    param([Parameter(ValueFromPipeline = $true)][AllowNull()][AllowEmptyString()][string]$InputObject)
+    begin { $parts = New-Object System.Collections.Generic.List[string] }
+    process { $parts.Add($InputObject) }
+    end {
+        $text = $parts -join "`n"
+        if ($PSVersionTable.PSVersion.Major -lt 7) { $o = $text | ConvertFrom-Json }
+        elseif ((Get-Command ConvertFrom-Json).Parameters.ContainsKey('DateKind')) { $o = $text | ConvertFrom-Json -NoEnumerate -DateKind String }
+        else { $o = ConvertTo-JsonDateText ($text | ConvertFrom-Json -NoEnumerate) }
+        if ($o -is [array]) { return , $o }
+        return $o
+    }
+}
+
+function ConvertTo-JsonDateText($Value) {
+    if ($Value -is [datetime]) { return $Value.ToString('o', [System.Globalization.CultureInfo]::InvariantCulture) }
+    if ($Value -is [array]) {
+        for ($i = 0; $i -lt $Value.Count; $i++) { $Value[$i] = ConvertTo-JsonDateText $Value[$i] }
+        return , $Value
+    }
+    if ($Value -is [System.Management.Automation.PSCustomObject]) {
+        foreach ($p in @($Value.PSObject.Properties)) { $p.Value = ConvertTo-JsonDateText $p.Value }
+    }
+    return $Value
+}
+
 # Written last and via rename, so its existence is a safe "the run is over" signal.
 function Write-ExitFile([string]$Path, [string]$Text) {
     $tmp = $Path + '.tmp'
@@ -105,7 +138,7 @@ function Import-CodexEnv([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path)) {
         throw "codex-env.json not found: $Path  (run codex-preflight.ps1 first)"
     }
-    $obj = Read-TextFile $Path | ConvertFrom-Json
+    $obj = Read-TextFile $Path | ConvertFrom-JsonText
     foreach ($f in @('kind', 'version', 'skillDir')) {
         if (-not ($obj.PSObject.Properties.Name -contains $f)) {
             throw "codex-env.json is missing '$f': $Path  (re-run codex-preflight.ps1)"

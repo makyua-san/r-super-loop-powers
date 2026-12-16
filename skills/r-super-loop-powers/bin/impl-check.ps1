@@ -58,7 +58,7 @@ function Save-CheckRecord([string]$Status) {
         $ms = ''
         $ctx = Join-Path $implDir "$Label.ctx.json"
         if (Test-Path -LiteralPath $ctx) {
-            try { $c = (Read-TextFile $ctx) | ConvertFrom-Json; if ($c.milestone) { $ms = [string]$c.milestone } } catch { $ms = '' }
+            try { $c = (Read-TextFile $ctx) | ConvertFrom-JsonText; if ($c.milestone) { $ms = [string]$c.milestone } } catch { $ms = '' }
         }
         $rec = [ordered]@{ label = $Label; at = (Get-Date).ToString('o'); status = $Status; milestone = $ms; changedFiles = @($actual) }
         if (-not (Test-Path -LiteralPath $implDir)) { New-Item -ItemType Directory -Path $implDir -Force | Out-Null }
@@ -241,7 +241,7 @@ if (-not $text.Trim()) { Complete-Check 'MALFORMED' "the report is empty or miss
 $fences = [regex]::Matches($text, '(?s)```(?:json)?\s*(\{.*?\})\s*```')
 if ($fences.Count -gt 0) { $jsonText = $fences[$fences.Count - 1].Groups[1].Value } else { $jsonText = $text.Trim() }
 $report = $null
-try { $report = $jsonText | ConvertFrom-Json } catch { $report = $null }
+try { $report = $jsonText | ConvertFrom-JsonText } catch { $report = $null }
 if (-not $report) { Complete-Check 'MALFORMED' 'the report does not contain a readable JSON object.' $redo }
 $missing = @($required | Where-Object { $report.PSObject.Properties.Name -notcontains $_ })
 if ($missing.Count -gt 0) { Complete-Check 'MALFORMED' ("the report is missing: " + ($missing -join ', ')) $redo }

@@ -47,7 +47,7 @@ $rules = [ordered]@{
     'Invoke-CimMethod|Win32_Process|Get-WmiObject' = 'R3: 非 Windows は perl setsid で切り離す'
     '-WindowStyle'                     = 'R3: 非 Windows では使えない'
     '\$env:ComSpec|\bfindstr\b|cmd(\.exe)? /c' = 'R4: cmd は Windows のみ'
-    'TrimEnd\(''\\''\)\s*\+\s*''\\'''  = "R5: '/' に揃えてから比べる"
+    'TrimEnd\(''\\''\)'                = "R5: '/' に揃えてから比べる(+ '\' が次の行にあっても拾う)"
     '\.Replace\(''/'',\s*''\\''\)'     = 'R5: Join-Path に渡すだけなら可。文字列比較・表示なら OS で分ける'
 }
 $guard = 'Win32NT|IsWindows|RslpNonWin|if \(\$env:USERPROFILE\)|\$exe -match .*cmd|mac-ok:'   # mac-ok: = 点検済みで無害と判断した行の印(理由を書く)
@@ -98,7 +98,12 @@ if (-not $SkipTests) {
         $pass = ([regex]::Matches($r.Out, '(?m)^PASS ')).Count
         $fail = @([regex]::Matches($r.Out, '(?m)^FAIL (\S+)') | ForEach-Object { $_.Groups[1].Value })
         if ($r.Code -eq 0 -and $fail.Count -eq 0) { Say 'OK' ("{0}: {1} pass" -f $r.Name, $pass) }
-        else { Say 'NG' ("{0}: {1} pass / {2} fail  {3}" -f $r.Name, $pass, $fail.Count, ($fail -join ', ')); $problems++ }
+        else {
+            Say 'NG' ("{0}: {1} pass / {2} fail  {3}" -f $r.Name, $pass, $fail.Count, ($fail -join ', ')); $problems++
+            # what failed: each FAIL line and the 4 lines after it (the same as the Windows CI job shows)
+            Write-Output (($r.Out -split "`r?`n") | Select-String -Pattern '^FAIL' -Context 0, 4 | Out-String)
+            if ($fail.Count -eq 0) { Write-Output (($r.Out.TrimEnd() -split "`r?`n") | Select-Object -Last 15 | Out-String) }
+        }
     }
     $jobs | Remove-Job -Force
 }

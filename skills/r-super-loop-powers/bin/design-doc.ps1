@@ -329,7 +329,7 @@ if (-not (Test-Path -LiteralPath $templateFile)) { Stop-Failed 'FAILED' "templat
 function Complete-Run([string]$L) {
     $metaFile = Join-Path $runDir "$L.meta.json"
     if (-not (Test-Path -LiteralPath $metaFile)) { Stop-Failed 'FAILED' "no run named '$L' in $runDir" '' }
-    $meta = Read-TextFile $metaFile | ConvertFrom-Json
+    $meta = Read-TextFile $metaFile | ConvertFrom-JsonText
     $names = $meta.PSObject.Properties.Name
     $work = $(if ($names -contains 'workDir') { [string]$meta.workDir } else { '' })
     $runEffort = $(if ($names -contains 'effort') { [string]$meta.effort } else { '' })
@@ -381,7 +381,7 @@ function Complete-Run([string]$L) {
 
     $elapsed = ''
     try {
-        $done = Read-TextFile (Join-Path $runDir "$L.done.json") | ConvertFrom-Json
+        $done = Read-TextFile (Join-Path $runDir "$L.done.json") | ConvertFrom-JsonText
         if ($done.PSObject.Properties.Name -contains 'durationSec') { $elapsed = [string][Math]::Round([double]$done.durationSec / 60.0, 1) }
     } catch { }
     if (-not $elapsed) {

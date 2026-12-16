@@ -67,7 +67,7 @@ function ConvertTo-LocalDt($V) {
 
 function Read-JsonObjectFile([string]$Path) {
     try {
-        $o = (Read-TextFile $Path) | ConvertFrom-Json
+        $o = (Read-TextFile $Path) | ConvertFrom-JsonText
         if ($o -is [System.Management.Automation.PSCustomObject]) { return $o }
     } catch { }
     return $null

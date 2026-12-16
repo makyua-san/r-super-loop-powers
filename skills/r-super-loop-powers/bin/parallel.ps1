@@ -119,7 +119,7 @@ function Read-JsonFile([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $null }
     $text = Read-TextFile $Path
     if (-not $text.Trim()) { return $null }
-    return ($text | ConvertFrom-Json)
+    return ($text | ConvertFrom-JsonText)
 }
 
 # The ledger as seen from the work tree that holds $GoalDir.
