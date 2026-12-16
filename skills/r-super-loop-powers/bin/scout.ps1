@@ -140,7 +140,7 @@ function Complete-Run([string]$L) {
     }
     foreach ($w in [regex]::Matches($st.Out, '(?m)^(WARN|BOUNDARY_HIT): .*$')) { Write-Output $w.Value }
 
-    $meta = Read-TextFile (Join-Path $runDir "$L.meta.json") | ConvertFrom-Json
+    $meta = Read-TextFile (Join-Path $runDir "$L.meta.json") | ConvertFrom-JsonText
     $body = Read-TextFile (Join-Path $runDir "$L.last.txt")
     if (-not (Test-Path -LiteralPath $scoutDir)) { New-Item -ItemType Directory -Path $scoutDir -Force | Out-Null }
     $missing = @()
@@ -169,7 +169,7 @@ function Complete-Run([string]$L) {
     if ($meta.PSObject.Properties.Name -contains 'effort') { $effort = [string]$meta.effort }
     $elapsed = ''
     try {
-        $done = Read-TextFile (Join-Path $runDir "$L.done.json") | ConvertFrom-Json
+        $done = Read-TextFile (Join-Path $runDir "$L.done.json") | ConvertFrom-JsonText
         if ($done.PSObject.Properties.Name -contains 'durationSec') { $elapsed = [string][Math]::Round([double]$done.durationSec / 60.0, 1) }
     } catch { }
     if (-not $elapsed) {

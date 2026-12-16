@@ -8,6 +8,9 @@ $fence = '`' * 3
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $OutputEncoding = $utf8
 [Console]::OutputEncoding = $utf8
+# read the JSON the scripts wrote as they read it: PowerShell 7 would turn the ISO 'at' strings into DateTime
+. (Join-Path $PSScriptRoot '..\skills\r-super-loop-powers\bin\codex-common.ps1')
+Set-StrictMode -Off
 
 function New-Repo {
     $d = Join-Path ([IO.Path]::GetTempPath()) ('implcheck-' + [guid]::NewGuid().ToString('N'))
@@ -307,17 +310,17 @@ $rep = New-Report @{ changed_files = @('check-new.txt') }
 $s = Invoke-Save $r $g 'm1-impl' $rep
 $cf = Join-Path $g 'impl-runs\m1-impl.check.json'
 $cj = $null
-if (Test-Path -LiteralPath $cf) { $cj = [IO.File]::ReadAllText($cf, $utf8) | ConvertFrom-Json }
+if (Test-Path -LiteralPath $cf) { $cj = [IO.File]::ReadAllText($cf, $utf8) | ConvertFrom-JsonText }
 Check 'check-json-saved' ($s.Code -eq 0 -and $null -ne $cj -and $cj.label -eq 'm1-impl' -and $cj.status -eq 'OK' -and $cj.milestone -eq '1-count-lines' -and $cj.at -match '^\d{4}-\d{2}-\d{2}T' -and @($cj.changedFiles) -contains 'check-new.txt') ($s.Out + $cf)
 $s = Invoke-Save $r $g 'm1-impl' 'not json at all'
-$cj2 = [IO.File]::ReadAllText($cf, $utf8) | ConvertFrom-Json
+$cj2 = [IO.File]::ReadAllText($cf, $utf8) | ConvertFrom-JsonText
 Check 'check-json-first-record-kept' ($s.Code -ne 0 -and $cj2.status -eq 'OK' -and $cj2.at -eq $cj.at) ($s.Out)
 $null = Invoke-Prepare $r $g 'm1-impl-2'
 $s = Invoke-Save $r $g 'm1-impl-2' 'not json at all'
-$cm = [IO.File]::ReadAllText((Join-Path $g 'impl-runs\m1-impl-2.check.json'), $utf8) | ConvertFrom-Json
+$cm = [IO.File]::ReadAllText((Join-Path $g 'impl-runs\m1-impl-2.check.json'), $utf8) | ConvertFrom-JsonText
 Check 'check-json-malformed' ($cm.status -eq 'MALFORMED' -and @($cm.changedFiles).Count -eq 0 -and $cm.milestone -eq '1-count-lines') ($s.Out)
 $s = Invoke-Save $r $g 'm8-impl' (New-Report @{})
-$cn = [IO.File]::ReadAllText((Join-Path $g 'impl-runs\m8-impl.check.json'), $utf8) | ConvertFrom-Json
+$cn = [IO.File]::ReadAllText((Join-Path $g 'impl-runs\m8-impl.check.json'), $utf8) | ConvertFrom-JsonText
 Check 'check-json-without-prepare' ($cn.status -eq 'MALFORMED' -and $cn.milestone -eq '') $s.Out
 $g8 = New-EvalGoal $r 'ge8' $false '1-count-lines' $null
 $null = Invoke-Prepare $r $g8 'm1-impl'
@@ -326,7 +329,7 @@ Check 'check-json-without-contract' (Test-Path -LiteralPath (Join-Path $g8 'impl
 Remove-Item -LiteralPath (Join-Path $r 'check-new.txt') -Force
 $null = Invoke-Prepare $r $g8 'm2-impl'
 $s = Invoke-Save $r $g8 'm2-impl' (New-Report @{ changed_files = @() })
-$cb = [IO.File]::ReadAllText((Join-Path $g8 'impl-runs\m2-impl.check.json'), $utf8) | ConvertFrom-Json
+$cb = [IO.File]::ReadAllText((Join-Path $g8 'impl-runs\m2-impl.check.json'), $utf8) | ConvertFrom-JsonText
 Check 'check-json-incomplete-verdict' ($cb.status -eq 'INCOMPLETE' -and @($cb.changedFiles).Count -eq 0) ($s.Out)
 
 if ($script:failures -gt 0) { Write-Output "FAILURES: $($script:failures)"; exit 1 }

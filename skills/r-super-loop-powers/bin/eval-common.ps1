@@ -43,7 +43,7 @@ function Read-EvalPlan([string]$GoalDir) {
     if ($ms.Count -eq 0) { $res.Errors = @('eval-plan.md: no json fence found'); return $res }
     if ($ms.Count -gt 1) { $res.Errors = @('eval-plan.md: more than one json fence (exactly one is allowed)'); return $res }
     $obj = $null
-    try { $obj = $ms[0].Groups[1].Value | ConvertFrom-Json } catch { $res.Errors = @('eval-plan.md: the json fence is not valid JSON'); return $res }
+    try { $obj = $ms[0].Groups[1].Value | ConvertFrom-JsonText } catch { $res.Errors = @('eval-plan.md: the json fence is not valid JSON'); return $res }
     if ($null -eq $obj -or $obj -isnot [System.Management.Automation.PSCustomObject]) { $res.Errors = @('eval-plan.md: the json fence is not a JSON object'); return $res }
     $res.Ok = $true
     $res.Plan = $obj
@@ -407,7 +407,7 @@ function Get-EvalPlanErrors([string]$GoalDir, [string]$Stage, [string]$Milestone
             if (-not [System.IO.Path]::IsPathRooted($evPath)) { $evPath = Join-Path $GoalDir $ref }
             if (-not (Test-Path -LiteralPath $evPath -PathType Leaf)) { $errs += "${w}: probeRef file not found: $ref"; continue }
             $ev = $null
-            try { $ev = (Read-TextFile $evPath) | ConvertFrom-Json } catch { $ev = $null }
+            try { $ev = (Read-TextFile $evPath) | ConvertFrom-JsonText } catch { $ev = $null }
             if ($null -eq $ev -or $ev -isnot [System.Management.Automation.PSCustomObject]) { $errs += "${w}: probeRef file is not a JSON object: $ref"; continue }
             if (-not ((Test-EpHas $ev 'envId') -and [string]$ev.envId -eq [string]$id)) { $errs += "${w}: probeRef evidence is for another environment (envId)" }
             if (-not ((Test-EpHas $ev 'probeHash') -and (Test-EpHas $v 'probe') -and [string]$ev.probeHash -eq (Get-StringHashHex ([string]$v.probe)))) { $errs += "${w}: probeRef evidence does not match the current probe command (probeHash)" }
@@ -606,7 +606,7 @@ function Get-EvalRuns([string]$GoalDir, [string]$Milestone) {
     foreach ($f in @(Get-ChildItem -LiteralPath $dir -File -Filter '*.json')) {
         if ($f.BaseName -notmatch '^\d+$') { continue }
         $o = $null
-        try { $o = (Read-TextFile $f.FullName) | ConvertFrom-Json } catch { $o = $null }
+        try { $o = (Read-TextFile $f.FullName) | ConvertFrom-JsonText } catch { $o = $null }
         if ($null -eq $o -or $o -isnot [System.Management.Automation.PSCustomObject]) { throw "eval run record is damaged: $($f.FullName)" }
         $items.Add($o)
     }
@@ -621,7 +621,7 @@ function Get-EvalResumeEntries([string]$GoalDir) {
     if (-not $text) { return @() }
     foreach ($m in [regex]::Matches($text, '(?ms)^[ \t]*```json[ \t]*\r?\n(.*?)^[ \t]*```[ \t]*\r?$')) {
         $o = $null
-        try { $o = $m.Groups[1].Value | ConvertFrom-Json } catch { continue }
+        try { $o = $m.Groups[1].Value | ConvertFrom-JsonText } catch { continue }
         if ($o -isnot [System.Management.Automation.PSCustomObject]) { continue }
         foreach ($e in @(Get-EvalProp $o 'evalResume')) { if ($null -ne $e) { $entries.Add($e) } }
     }
@@ -760,7 +760,7 @@ function Read-EvalLastJson([string]$Path) {
     $js = @($fz.Fences | Where-Object { $_.Lang -eq 'json' })
     if ($js.Count -eq 0) { $res.Reason = 'no json fence (machine field)'; return $res }
     $obj = $null
-    try { $obj = $js[$js.Count - 1].Body | ConvertFrom-Json } catch { $res.Reason = 'the last json fence is not valid JSON'; return $res }
+    try { $obj = $js[$js.Count - 1].Body | ConvertFrom-JsonText } catch { $res.Reason = 'the last json fence is not valid JSON'; return $res }
     if ($null -eq $obj -or $obj -isnot [System.Management.Automation.PSCustomObject]) { $res.Reason = 'the last json fence is not a JSON object'; return $res }
     $res.Ok = $true
     $res.Object = $obj
@@ -939,7 +939,7 @@ function Test-EvalAgreementApproved([string]$GoalDir, [int]$Version) {
     foreach ($f in @((Get-EvalFences $text).Fences)) {
         if ($f.Lang -ne 'json' -or -not $f.Closed) { continue }
         $o = $null
-        try { $o = $f.Body | ConvertFrom-Json } catch { continue }
+        try { $o = $f.Body | ConvertFrom-JsonText } catch { continue }
         if ($o -isnot [System.Management.Automation.PSCustomObject]) { continue }
         foreach ($e in @(Get-EvalProp $o 'agreementApproval')) {
             if ($null -eq $e) { continue }

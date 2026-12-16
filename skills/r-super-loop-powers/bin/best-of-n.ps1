@@ -95,7 +95,7 @@ function Test-BonSameFiles($A, $B) {
 function Read-BonManifest([string]$Path) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { Stop-Bon 'FAILED' "manifest.json not found: $Path" 'run -Init first' }
     $o = $null
-    try { $o = (Read-TextFile $Path) | ConvertFrom-Json } catch { $o = $null }
+    try { $o = (Read-TextFile $Path) | ConvertFrom-JsonText } catch { $o = $null }
     if ($null -eq $o -or $o -isnot [System.Management.Automation.PSCustomObject] -or $null -eq $o.PSObject.Properties['variants']) {
         Stop-Bon 'FAILED' 'manifest.json is damaged (not a Best of N manifest)' 'fix manifest.json or start over with a new -Id'
     }

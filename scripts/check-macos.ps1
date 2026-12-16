@@ -98,7 +98,12 @@ if (-not $SkipTests) {
         $pass = ([regex]::Matches($r.Out, '(?m)^PASS ')).Count
         $fail = @([regex]::Matches($r.Out, '(?m)^FAIL (\S+)') | ForEach-Object { $_.Groups[1].Value })
         if ($r.Code -eq 0 -and $fail.Count -eq 0) { Say 'OK' ("{0}: {1} pass" -f $r.Name, $pass) }
-        else { Say 'NG' ("{0}: {1} pass / {2} fail  {3}" -f $r.Name, $pass, $fail.Count, ($fail -join ', ')); $problems++ }
+        else {
+            Say 'NG' ("{0}: {1} pass / {2} fail  {3}" -f $r.Name, $pass, $fail.Count, ($fail -join ', ')); $problems++
+            # what failed: each FAIL line and the 4 lines after it (the same as the Windows CI job shows)
+            Write-Output (($r.Out -split "`r?`n") | Select-String -Pattern '^FAIL' -Context 0, 4 | Out-String)
+            if ($fail.Count -eq 0) { Write-Output (($r.Out.TrimEnd() -split "`r?`n") | Select-Object -Last 15 | Out-String) }
+        }
     }
     $jobs | Remove-Job -Force
 }

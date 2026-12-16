@@ -130,7 +130,7 @@ function Test-OpsRecord([string]$Text) {
 
 function Read-JsonFile([string]$Path) {
     $o = $null
-    try { $o = (Read-TextFile $Path) | ConvertFrom-Json } catch { return $null }
+    try { $o = (Read-TextFile $Path) | ConvertFrom-JsonText } catch { return $null }
     if ($o -is [System.Management.Automation.PSCustomObject]) { return $o }
     return $null
 }

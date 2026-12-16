@@ -7,6 +7,9 @@ $script:failures = 0
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $OutputEncoding = $utf8
 [Console]::OutputEncoding = $utf8
+# read the JSON the scripts wrote as they read it: PowerShell 7 would turn the ISO 'at' strings into DateTime
+. (Join-Path $PSScriptRoot '..\skills\r-super-loop-powers\bin\codex-common.ps1')
+Set-StrictMode -Off
 function Check([string]$Name, [bool]$Cond, [string]$Detail) {
     if ($Cond) { Write-Output "PASS $Name" } else { Write-Output "FAIL $Name`n$Detail"; $script:failures++ }
 }
@@ -202,7 +205,7 @@ $stateContract = ($stateLf -replace '- phase: milestone-implementation', '- phas
 function Get-Events([string]$Dir) {
     $d = Join-Path $Dir 'events'
     if (-not (Test-Path -LiteralPath $d)) { return @() }
-    return @(Get-ChildItem -LiteralPath $d -File -Filter '*.json' | ForEach-Object { (Get-Text $_.FullName) | ConvertFrom-Json } | Sort-Object { [string]$_.at })
+    return @(Get-ChildItem -LiteralPath $d -File -Filter '*.json' | ForEach-Object { (Get-Text $_.FullName) | ConvertFrom-JsonText } | Sort-Object { [string]$_.at })
 }
 
 $gc = Join-Path $proj 'docs\r-super-loop-powers\gc'

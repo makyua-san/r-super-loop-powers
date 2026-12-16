@@ -192,7 +192,7 @@ $WebSearchOff = 'web_search="disabled"'
 # Worker
 # ============================================================================
 if ($Worker) {
-    $job = Read-TextFile $JobFile | ConvertFrom-Json
+    $job = Read-TextFile $JobFile | ConvertFrom-JsonText
     $runDir = $job.runDir
     $label = $job.label
     $exitFile = Join-Path $runDir "$label.exit"

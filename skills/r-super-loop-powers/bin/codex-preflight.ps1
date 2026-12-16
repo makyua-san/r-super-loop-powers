@@ -206,7 +206,7 @@ function Invoke-Probe([string]$PromptText) {
         $result.stderr = Read-TextFile $errFile
         foreach ($line in ((Read-TextFile $outFile) -split "`r?`n")) {
             if (-not $line.Trim()) { continue }
-            try { $ev = $line | ConvertFrom-Json } catch { continue }
+            try { $ev = $line | ConvertFrom-JsonText } catch { continue }
             if ($ev.type -eq 'turn.completed') { $result.completed = $true }
             if ($ev.type -eq 'error' -and -not $result.error) { $result.error = [string]$ev.message }
             if ($ev.type -eq 'item.completed' -and $ev.item -and $ev.item.type -eq 'agent_message') {

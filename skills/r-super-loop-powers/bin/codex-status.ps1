@@ -50,7 +50,7 @@ $childPidFile = Join-Path $RunDir "$Label.child.pid"
 if (-not (Test-Path -LiteralPath $metaFile)) {
     throw "no run named '$Label' in $RunDir (missing $Label.meta.json). Check the label."
 }
-$meta = Read-TextFile $metaFile | ConvertFrom-Json
+$meta = Read-TextFile $metaFile | ConvertFrom-JsonText
 
 function Get-PidFrom([string]$Path) {
     $value = 0
@@ -117,7 +117,7 @@ if (Test-Path -LiteralPath $outFile) {
         while (($line = $reader.ReadLine()) -ne $null) {
             if (-not $line.Trim()) { continue }
             $ev = $null
-            try { $ev = $line | ConvertFrom-Json } catch { continue }
+            try { $ev = $line | ConvertFrom-JsonText } catch { continue }
             $events++
             switch ($ev.type) {
                 'thread.started' { if ($ev.thread_id) { $threadId = [string]$ev.thread_id } }
@@ -201,7 +201,7 @@ if (Test-Path -LiteralPath $exitFile) {
     if ([int]::TryParse($raw, [ref]$parsed)) { $exitCode = $parsed } else { $exitCode = 250 }
     if (Test-Path -LiteralPath $doneFile) {
         try {
-            $done = Read-TextFile $doneFile | ConvertFrom-Json
+            $done = Read-TextFile $doneFile | ConvertFrom-JsonText
             if ($done.timedOut) { $timedOut = [bool]$done.timedOut }
             if ($done.note) { $doneNote = [string]$done.note }
         } catch { }
@@ -304,7 +304,7 @@ Write-Kv 'FINAL_MESSAGE_BYTES' $finalBytes
 if ($image) { Write-Kv 'IMAGE' $image }
 if ($meta.outputSchema -and $finalBytes -gt 0) {
     $report = $null
-    try { $report = $finalMessage | ConvertFrom-Json } catch { $report = $null }
+    try { $report = $finalMessage | ConvertFrom-JsonText } catch { $report = $null }
     Write-Kv 'FINAL_MESSAGE_JSON' $(if ($report) { 'VALID' } else { 'INVALID' })
     if (-not $report -and $status -eq 'OK') {
         $status = 'SUSPECT'
